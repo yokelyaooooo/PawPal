@@ -1,0 +1,40 @@
+appId: com.pawpal.cursor
+productName: PawPal
+directories:
+  output: release
+files:
+  - electron/**/*
+  - src/**/*
+  - assets/**/*
+  - package.json
+asar: true
+npmRebuild: false
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+win:
+  icon: assets/icon.ico
+  target: [nsis, portable]
+  extraResources:
+    - from: .generated/PawInput.exe
+      to: PawInput.exe
+nsis:
+  artifactName: PawPal-Setup-${version}-${arch}.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+portable:
+  artifactName: PawPal-Portable-${version}-${arch}.${ext}
+mac:
+  target: dmg
+  category: public.app-category.entertainment
+  icon: assets/icon.png
+  hardenedRuntime: true
+  extraResources:
+    - from: .generated/PawInput
+      to: PawInput
+  binaries:
+    - Contents/Resources/PawInput
+dmg:
+  title: PawPal ${version} ${arch}
+  contents:
+    - { x: 145, y: 165, type: file }
+    - { x: 405, y: 165, type: link, path: /Applications }

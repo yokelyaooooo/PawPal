@@ -1,0 +1,8 @@
+node_modules/
+.cache/
+.originals/
+.test/
+release/
+.generated/
+*.log
+.DS_Store

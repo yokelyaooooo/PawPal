@@ -1,0 +1,25 @@
+{
+  "name": "pawpal",
+  "version": "1.7.0",
+  "description": "跟随光标的桌面宠物",
+  "author": "PawPal",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "node scripts/run.cjs",
+    "test": "node --test tests/core.test.cjs",
+    "test:ui": "node tests/ui.cjs",
+    "pack": "node scripts/run.cjs --dir",
+    "dist:win": "node scripts/run.cjs --win nsis portable --x64",
+    "dist:mac": "node scripts/run.cjs --mac dmg --arm64 --x64"
+  },
+  "devDependencies": {
+    "@fontsource-variable/nunito": "5.2.7",
+    "electron": "44.9.0",
+    "electron-builder": "26.15.3",
+    "playwright": "1.64.1"
+  },
+  "dependencies": {
+    "gifenc": "1.0.3"
+  }
+}

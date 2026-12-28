@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PawPal · 桌面伙伴</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="core.js"></script><script defer src="pet.js"></script><script defer src="play.js"></script>
+<script defer src="model.js"></script><script defer src="rig.js"></script><script defer src="character.js"></script>
+<script defer src="icons.js"></script><script defer src="coast.js"></script><script defer src="landscape.js"></script>
+<script defer src="pointer.js"></script><script defer src="stage.js"></script><script defer src="expressions.js"></script><script defer src="postcard.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="../assets/mark.svg" alt="">PawPal</div>
+  <nav aria-label="主导航">
+    <button data-tab="home" aria-pressed="true"><i data-icon="paw"></i>我的桌宠</button>
+    <button data-tab="wardrobe"><i data-icon="shirt"></i>宠物衣橱</button>
+    <button data-tab="actions"><i data-icon="sliders"></i>动作设置</button>
+    <button data-tab="focus"><i data-icon="timer"></i>专注时钟</button>
+  </nav>
+  <div class="win">
+    <button class="round" data-icon="settings" id="settings" aria-label="偏好设置" title="偏好设置"></button>
+    <span></span>
+    <button class="round desktop" data-icon="min" data-win="min" title="最小化" aria-label="最小化"></button>
+    <button class="round desktop" data-icon="close" data-win="hide" title="隐藏到托盘，桌宠继续跟随" aria-label="隐藏到托盘"></button>
+  </div>
+</header>
+<main>
+  <section class="left">
+    <div id="stage">
+      <canvas id="scene"></canvas><canvas id="preview" tabindex="0" aria-label="互动预览，移动、单击、拖动或滚动，按空格摸摸头"></canvas>
+      <div class="petInfo">
+        <div><h1 id="name"></h1><button class="round" id="rename" data-icon="edit" aria-label="修改昵称" title="修改昵称"></button></div>
+        <small id="activity">正在发呆</small>
+      </div>
+      <div class="tools">
+        <button class="round" id="studioToggle" data-icon="film" aria-label="动作预览" aria-pressed="false" title="动作预览 · 旋转和慢放"></button>
+        <button class="round" id="audio" aria-label="声音"></button>
+        <button class="round" id="snap" data-icon="camera" aria-label="拍张照" aria-haspopup="dialog" title="时光相机 · 回看、贴纸与动态表情"></button>
+      </div>
+      <div class="hint"><i data-icon="mouse"></i><span id="hintText">试试在这里拖动鼠标</span></div>
+      <button id="change" aria-label="切换风景" aria-haspopup="dialog"><i data-icon="scene"></i><span></span><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="m4 10 4-4 4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div id="studio" hidden>
+        <select id="clip" aria-label="预览动作"></select>
+        <button class="round" id="clipPlay" data-icon="pause" aria-label="暂停" title="暂停"></button>
+        <button class="round" id="clipStep" data-icon="step" aria-label="下一帧" title="前进 1/60 秒"></button>
+        <select id="clipRate" aria-label="播放速度" title="播放速度"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option></select>
+        <button class="round" id="rotateLeft" data-icon="turnLeft" aria-label="向左转" title="向左转 45°"></button>
+        <button class="round" id="rotateRight" data-icon="turnRight" aria-label="向右转" title="向右转 45°"></button>
+      </div>
+    </div>
+    <section class="panel friends">
+      <div class="row">
+        <h2><i data-icon="paw"></i>选择伙伴</h2>
+        <div id="groups" role="group" aria-label="伙伴分组">
+          <button data-group="0" aria-pressed="true">经典伙伴</button>
+          <button data-group="1" aria-pressed="false">更多猫咪</button>
+        </div>
+      </div>
+      <div id="pets"></div>
+    </section>
+  </section>
+  <div class="page" id="home">
+    <section class="panel follow">
+      <div class="row"><h2><i data-icon="cursor"></i>桌面跟随</h2>
+        <button id="cursorOptions" aria-haspopup="dialog"><canvas width="64" height="64"></canvas>指针玩具<span>›</span></button>
+        <button id="enabled" data-toggle="enabled" class="switch" role="switch" aria-label="桌面跟随"></button>
+      </div>
+      <div id="sliders"></div>
+      <div class="row effects"><label><i data-icon="tail"></i>移动拖尾</label><div id="trails"></div></div>
+    </section>
+    <section class="panel toys">
+      <div class="row"><h2><i data-icon="heart"></i>互动乐园</h2>
+        <div class="row"><button class="link" id="bringBack" hidden>收起玩具</button>
+        <button id="openBox" aria-haspopup="dialog"><i data-icon="box"></i>玩具盒<span>›</span></button></div>
+      </div>
+      <div id="toys"></div>
+    </section>
+  </div>
+  <section class="panel page" id="wardrobe" hidden>
+    <div class="row">
+      <h2><i data-icon="shirt"></i>我的搭配</h2>
+      <button class="link" id="undress"><i data-icon="refresh"></i>全部脱下</button>
+    </div>
+    <p id="wearing" aria-live="polite"></p>
+    <div class="rack">
+      <div class="row"><h3>可爱头套</h3><small id="hoodName"></small></div>
+      <div class="pieces" id="hoods" role="group" aria-label="头套"></div>
+    </div>
+    <div class="rack">
+      <div class="row"><h3>衣服</h3><small id="coatName"></small></div>
+      <div class="pieces" id="coats" role="group" aria-label="衣服"></div>
+    </div>
+    <div class="tryOn"><button data-try="spin">转个圈</button><button data-try="run">跑两步</button><button data-try="sleep">趴下来</button></div>
+  </section>
+  <section class="panel page" id="actions" hidden>
+    <div class="row"><h2><i data-icon="sliders"></i>动作设置</h2><button class="link" id="reset" title="恢复默认动作"><i data-icon="refresh"></i>恢复默认</button></div>
+    <p>只判断输入活动，不读取键入内容。可选「无反应」。</p>
+    <div id="bindings"></div>
+    <div id="restSetting"></div>
+  </section>
+  <section class="panel page" id="focus" hidden>
+    <h2><i data-icon="timer"></i>专注时钟</h2>
+    <div class="clock">
+      <div id="dial"><div><b id="time">25:00</b><span id="clockState">准备专注</span></div></div>
+      <div id="minutes"><button data-m="15">15 分钟</button><button data-m="25">25 分钟</button><button data-m="45">45 分钟</button>
+      <label><input type="number" min="1" max="120" id="custom" placeholder="自定" aria-label="自定分钟数"></label></div>
+      <div class="row controls"><button id="timerButton" class="primary"></button><button id="timerReset" class="round" data-icon="refresh" title="重置时钟" aria-label="重置时钟"></button></div>
+    </div>
+    <div class="row quiet"><div><strong>安静陪伴</strong><p>专注时趴下休息，暂停音效和拖尾。</p></div><button data-toggle="quiet" class="switch" role="switch" aria-label="安静陪伴"></button></div>
+  </section>
+</main>
+<dialog id="box" aria-labelledby="boxTitle">
+  <div class="row"><h2 id="boxTitle"><i data-icon="box"></i>桌面玩具盒</h2><button class="round cancel" data-icon="close" aria-label="关闭"></button></div>
+  <p id="toyHelp">拖到桌面再松手，或点一下扔出去。</p>
+  <div id="loose"></div>
+  <div class="row pass"><div><strong>玩具鼠标穿透</strong><p id="passInfo"></p></div>
+    <button class="switch" data-toggle="toyPass" role="switch" aria-label="玩具鼠标穿透" aria-describedby="passInfo"></button>
+  </div>
+  <div class="row"><h3>一起动一动</h3><button class="link" id="putAway" hidden>收起玩具</button></div>
+  <div id="tricks"></div>
+</dialog>
+<dialog id="scenery" aria-labelledby="sceneryTitle">
+  <div class="row"><h2 id="sceneryTitle"><i data-icon="scene"></i>今天去哪儿</h2><button class="round cancel" data-icon="close" aria-label="关闭"></button></div>
+  <p>只更换预览区和明信片的风景，桌面壁纸不会改变。</p>
+  <div id="views"></div>
+  <div class="row"><label for="ambient">飘花、落雪和微光</label><button id="ambient" class="switch" role="switch" data-toggle="ambient" aria-label="飘花、落雪和微光"></button></div>
+</dialog>
+<dialog id="photo" aria-labelledby="photoTitle">
+  <div class="row">
+    <h2 id="photoTitle"><i data-icon="camera"></i>时光相机</h2>
+    <div class="formats" role="group" aria-label="作品格式"><button data-print="card">明信片</button><button data-print="sticker">透明贴纸</button><button data-print="gif">动态表情</button></div>
+    <button class="round cancel" data-icon="close" aria-label="关闭"></button>
+  </div>
+  <div class="album">
+    <div id="print">
+      <canvas aria-label="作品预览"></canvas>
+      <button id="loopPause" class="round" hidden aria-label="暂停预览"></button>
+    </div>
+    <div class="editor">
+      <section id="rewind">
+        <div class="row"><h3>挑选瞬间</h3><output id="age" for="seek"></output></div>
+        <div id="frames" role="group" aria-label="最近的动作"></div>
+        <div class="row transport">
+          <button class="round" id="earlier" aria-label="上一帧" data-icon="step"></button>
+          <input type="range" min="0" step="1" id="seek" aria-label="回看最近三秒">
+          <button class="round" id="later" aria-label="下一帧" data-icon="step"></button>
+        </div>
+        <div class="row" id="captionRow"><label for="caption">昵称与日期</label><button class="switch" aria-checked="true" role="switch" id="caption" aria-label="明信片显示昵称与日期"></button></div>
+        <p id="stickerNote" hidden>透明背景，只保留伙伴和动作特效。</p>
+      </section>
+      <section id="loops" hidden>
+        <div class="row"><h3>挑选动作</h3><small>循环播放 · 2.4 秒</small></div>
+        <div id="expressions" role="group" aria-label="表情动作"></div>
+        <p>使用当前装扮制作透明背景的 GIF 表情。</p>
+      </section>
+    </div>
+  </div>
+  <div class="row photoControls">
+    <button class="link cancel"><i data-icon="back"></i>重拍</button>
+    <small id="dimensions"></small><span id="photoResult" role="status"></span>
+    <button class="soft" id="copy"><i data-icon="copy"></i>复制</button><button class="primary" id="download"><i data-icon="save"></i><span>保存图片</span></button>
+  </div>
+</dialog>
+<dialog id="cursorPrefs" aria-label="指针玩具">
+  <div class="row"><h2><i data-icon="cursor"></i>指针玩具</h2><button class="round cancel" data-icon="close" aria-label="关闭"></button></div>
+  <button id="tryTap" aria-label="试试拍拍"><canvas width="820" height="230"></canvas><span>点我试试</span></button>
+  <div id="pointers"></div>
+  <div class="row"><label>玩具颜色</label><div id="colors"></div></div>
+  <div id="pointerSetting"></div>
+  <div class="row line"><div>拍爪特效<p>爪子落下时，闪出小星光和拍击线。</p></div><button data-toggle="impact" class="switch" role="switch" aria-label="拍爪特效"></button></div>
+  <div class="row"><p>桌面保留系统光标，玩具跟随箭头尖端。</p><button class="primary cancel">完成</button></div>
+</dialog>
+<dialog id="prefs" aria-label="偏好设置">
+  <div class="row"><h2>偏好设置</h2><button class="round cancel" data-icon="close" aria-label="关闭"></button></div>
+  <div class="row line"><label>互动音效</label><button data-toggle="sound" class="switch" role="switch" aria-label="互动音效"></button></div>
+  <div id="soundSetting"></div>
+  <div class="row line"><div>自动淡出<p>静止两秒或拖动时变淡，移动后恢复。</p></div><button data-toggle="autoFade" class="switch" role="switch" aria-label="自动淡出"></button></div>
+  <div id="opacitySetting"></div>
+  <div class="row line"><div>全局快捷键<p id="keys"></p></div><button data-toggle="shortcut" class="switch" role="switch" aria-label="全局快捷键"></button></div>
+  <div class="line"><strong id="status"></strong><p id="local"></p></div>
+  <div class="row"><small id="engine"></small><button class="soft" data-win="quit">退出 PawPal</button></div>
+</dialog>
+<dialog id="edit" aria-label="给伙伴起个名字">
+  <div class="row"><h2>给伙伴起个名字</h2><button class="round cancel" data-icon="close" aria-label="取消"></button></div>
+  <form><input aria-label="昵称" maxlength="10" required autocomplete="off"><button class="primary" type="submit">保存</button></form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

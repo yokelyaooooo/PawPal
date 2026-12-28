@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>PawPal Overlay</title>
+<style>@font-face{font-family:Nunito;src:url(../assets/nunito.woff2);font-weight:200 1000}
+html,body{margin:0;overflow:hidden;height:100%}canvas{display:block;width:540px;height:480px;will-change:transform}canvas{position:absolute;left:0;top:0}#marker{width:128px;height:128px}</style>
+<script defer src="core.js"></script><script defer src="pet.js"></script>
+<script defer src="model.js"></script><script defer src="rig.js"></script><script defer src="character.js"></script>
+<script defer src="pointer.js"></script><script defer src="stage.js"></script><script defer src="overlay.js"></script>
+<style>canvas{transition:opacity .22s ease-out}@media(prefers-reduced-motion:reduce){canvas{transition:none}}</style>
+</head><body><canvas></canvas><canvas id="marker"></canvas></body></html>

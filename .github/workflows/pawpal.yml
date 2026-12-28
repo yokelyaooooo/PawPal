@@ -1,0 +1,67 @@
+name: PawPal desktop packages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+          - os: macos-latest
+            platform: mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Locate PawPal
+        shell: bash
+        run: |
+          if [[ -e PawPal/native/Mouse.swift ]]; then echo "project=PawPal" >> "$GITHUB_ENV"
+          else echo "project=." >> "$GITHUB_ENV"; fi
+      - name: Install and test
+        working-directory: ${{ env.project }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: Build
+        working-directory: ${{ env.project }}
+        run: npm run dist:${{ matrix.platform }}
+      - name: Check both disk images and their apps
+        if: runner.os == 'macOS'
+        working-directory: ${{ env.project }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for arch in arm64 x64; do
+            images=(release/*-"$arch".dmg)
+            test -f "${images[0]}"
+            hdiutil verify "${images[0]}"
+            vol=$(mktemp -d)
+            hdiutil attach -readonly -nobrowse -mountpoint "$vol" "${images[0]}"
+            test -x "$vol/PawPal.app/Contents/Resources/PawInput"
+            test -L "$vol/Applications"
+            codesign --verify --deep --strict "$vol/PawPal.app"
+            hdiutil detach "$vol"
+          done
+      - name: Check packaged Windows app
+        if: runner.os == 'Windows'
+        working-directory: ${{ env.project }}
+        shell: bash
+        run: |
+          set -eu
+          node tests/packages.cjs
+          node tests/ui.cjs --packaged
+          node tests/portable.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PawPal-${{ matrix.platform }}
+          path: |
+            ${{ env.project }}/release/*.exe
+            ${{ env.project }}/release/*.dmg
+          if-no-files-found: error
