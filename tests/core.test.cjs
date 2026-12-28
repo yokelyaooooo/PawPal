@@ -195,7 +195,7 @@ test('chest settles before chin, tail wraps before sleep and eyes reopen first',
 test('wardrobes are empty by default, independent, backward compatible and validated per slot',()=>{
   const old=clean({pet:'coal',names:{coal:'豆豆'},speed:3,bindings:{right:'love'}})
   assert.equal(old.names.coal,'豆豆');assert.equal(old.speed,3);assert.equal(old.bindings.right,'love')
-  assert.equal(Object.keys(old.outfits).length,10)
+  assert.equal(Object.keys(old.outfits).length,11)
   for(const outfit of Object.values(old.outfits))assert.deepEqual(outfit,{hood:'none',coat:'none'})
   old.outfits.coal.hood='bunny'
   old.outfits.silver.coat='garden'
@@ -207,7 +207,16 @@ test('wardrobes are empty by default, independent, backward compatible and valid
   assert.deepEqual(safe.outfits.panda,{hood:'frog',coat:'none'})
   assert.equal(safe.outfits.unknown,undefined)
 })
-test('all 360 pet and clothing combinations preserve the head and paw anchors across actions',()=>{
+test('all companions have one picker slot and lamb ears fold under hats',()=>{
+  const {species,groups}=require('../src/core.js')
+  assert.deepEqual(groups.flat().sort(),Object.keys(species).sort())
+  const state=new Animator().frame({name:'sit',phase:0,t:0},1/60,0,0,0)
+  const ears=hood=>anatomy('lamb',state,{hood}).parts.filter(p=>p.kind===34)
+  assert.equal(ears('none').length,2)
+  assert.equal(ears('bunny').length,0)
+  assert.equal(clean({pet:'lamb'}).names.lamb,'棉花糖')
+})
+test('all 462 pet and clothing combinations preserve the head and paw anchors across actions',()=>{
   const {species,hoods,coats}=require('../src/core.js')
   let count=0
   for(const id of Object.keys(species)){
@@ -235,7 +244,7 @@ test('all 360 pet and clothing combinations preserve the head and paw anchors ac
       }
     }
   }
-  assert.equal(count,360)
+  assert.equal(count,462)
 })
 test('hind paws alternate support and travel continuously through every gait',()=>{
   for(const short of [-.17,0,.3,.86,1])for(const fast of [0,.25,.5,.75,1]){

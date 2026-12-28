@@ -44,7 +44,7 @@ const {resolve}=require('node:path')
       const ids=Object.keys(Paw.species)
       for(const [i,id] of ids.entries()){
         const a=new Rig.Animator()
-        const name=['run','love','sleep','pat','sit','walk','left','roll','fish','meow'][i]
+        const name=['run','love','sleep','pat','sit','walk','left','roll','fish','meow','typing'][i]
         let pose
         for(let k=0;k<80;k++)pose=a.frame({t:k/60,phase:.34,name},1/60,0,0,0)
         const f={pose,name,t:1.33,phase:.34,outfit:{hood:'bunny',coat:'sailor'}}
@@ -60,6 +60,6 @@ const {resolve}=require('node:path')
     })
     for(const p of photos)assert.ok(p.padding>=68&&p.padding<=86&&p.visible>9000,JSON.stringify(p))
     assert.deepEqual(errors,[])
-    console.log('20 panel layouts, moon palette, snow scene and 10 transparent full-resolution poses OK')
+    console.log('20 panel layouts, moon palette, snow scene and 11 transparent full-resolution poses OK')
   }finally{await browser.close()}
 })()

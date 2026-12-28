@@ -64,6 +64,18 @@ function toy(c,name,id,outfit) {
 }
 function shirtIcon(c,id){
   const {path:p,oval:o,group:g,gradient}=Art.pen(c)
+  if(id==='lilac'){
+    g(32,31,0,()=>{
+      p('M-12 -17Q-23 -22 -28 -6L-18 -1 -12 -5 -12 0 -24 20Q0 31 24 20L12 0 12 -5 18 -1 28 -6Q23 -22 12 -17Z','#fff6e8','#865e77',2)
+      p('M-11 -18Q0 -10 11 -18L14 0 24 20Q0 31 -24 20L-14 0Z',gradient(0,-19,0,23,'#dab6ce','#a07aa9'),'#865e77',2)
+      for(const side of [-1,1]){
+        o(side*5,-7,7,5,'#fbdeef','#865e77',1.6,side*.28)
+        p('M'+(side*6)+' 3l'+(side*5)+' 17',null,'#e9cde2',2)
+      }
+      o(0,-6,3,3,'#fff5e5')
+    })
+    return
+  }
   const shape='M-9 -21 Q-11 -21 -22 -16 L-30 -5 -20 1 -16 -3 -17 20 Q0 24 17 20 L16 -3 20 1 30 -5 22 -16 Q12 -21 9 -21 Q0 -11 -9 -21Z'
   const [a,b,border]={
     sailor:['#82c8ff','#4981df','#3b527d'],bee:['#ffe876','#ffbb2c','#73442b'],

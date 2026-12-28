@@ -45,7 +45,7 @@ const fs=require('node:fs')
       }
       return {margins,problems,active:Model.active(),sheet:sheet.toDataURL()}
     })
-    console.log('Margins across 5400 animation frames',result.margins)
+    console.log('Margins across 5940 animation frames',result.margins)
     fs.writeFileSync('docs/emotes.png',Buffer.from(result.sheet.split(',')[1],'base64'))
     assert.ok(result.active)
     assert.deepEqual(result.problems,[])

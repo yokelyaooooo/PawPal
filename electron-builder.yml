@@ -19,7 +19,8 @@ win:
 nsis:
   artifactName: PawPal-Setup-${version}-${arch}.${ext}
   oneClick: false
-  allowToChangeInstallationDirectory: true
+  # The include supplies the directory page and resolves the final PawPal folder.
+  include: build/installer.nsh
   createDesktopShortcut: true
 portable:
   artifactName: PawPal-Portable-${version}-${arch}.${ext}
@@ -35,6 +36,10 @@ mac:
     - Contents/Resources/PawInput
 dmg:
   title: PawPal ${version} ${arch}
+  background: build/dmg.png
+  iconSize: 92
+  iconTextSize: 13
+  window: { width: 700, height: 492 }
   contents:
-    - { x: 145, y: 165, type: file }
-    - { x: 405, y: 165, type: link, path: /Applications }
+    - { x: 185, y: 304, type: file }
+    - { x: 515, y: 304, type: link, path: /Applications }

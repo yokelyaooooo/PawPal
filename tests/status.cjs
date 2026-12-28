@@ -15,7 +15,7 @@ const assert=require('node:assert/strict')
       window.sheet=(sample,flat=false)=>{
         const out=document.createElement('canvas')
         const all=sample===null
-        const w=all?250:264,h=all?252:252,cols=all?5:2
+        const w=all?250:264,h=all?252:252,cols=all?6:2
         out.width=cols*w;out.height=h*(all?4:1)
         const c=out.getContext('2d')
         const draw=(id,name,i,j,t,hood,coat)=>{
@@ -30,8 +30,8 @@ const assert=require('node:assert/strict')
         if(flat)Model.paint=()=>false
         if(all){
           for(const [i,id] of Object.keys(Paw.species).entries())for(const [j,name] of ['busy','typing'].entries()){
-            const hood=['none','none','frog','berry','none','chick','bunny','none','bear','none'][i]
-            draw(id,name,i%5,Math.floor(i/5)+2*j,1+i*.23,hood,['none','garden','bee','star','none','none','sailor','none','berry','sailor'][i])
+            const hood=['none','none','frog','berry','none','chick','bunny','none','bear','none','none'][i]
+            draw(id,name,i%cols,Math.floor(i/cols)+2*j,1+i*.23,hood,['none','garden','bee','star','none','none','sailor','none','berry','sailor','none'][i])
           }
         }else{
           draw('marmalade','busy',0,0,sample,'none','garden')

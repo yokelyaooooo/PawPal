@@ -4,11 +4,13 @@ const Paw = (() => {
     coal: ['煤球', '黑猫'], marmalade: ['橘子', '橘猫'], border: ['布丁', '边牧'],
     panda: ['团团', '熊猫'], capy: ['卡皮', '水豚'],
     british:['蓝莓','英短蓝猫'], ragdoll:['雪糕','布偶猫'], siamese:['摩卡','暹罗猫'],
-    calico:['糯米','三花猫'], silver:['芝麻','美短银虎斑']
+    calico:['糯米','三花猫'], silver:['芝麻','美短银虎斑'], lamb:['棉花糖','小绵羊']
   }
+  // Picker layout is independent of the stable material IDs in species.
+  const groups=[['coal','marmalade','border','panda','capy','lamb'],['british','ragdoll','siamese','calico','silver']]
   // The order is shared with the shader's numeric material IDs.
   const hoods={none:'无头套',bunny:'软糖兔',frog:'小青蛙',berry:'鲜草莓',bear:'奶茶熊',chick:'蛋黄鸡'}
-  const coats={none:'无衣服',sailor:'水手衫',bee:'蜜蜂装',berry:'草莓衫',garden:'田园背带',star:'星星睡衣'}
+  const coats={none:'无衣服',sailor:'水手衫',bee:'蜜蜂装',berry:'草莓衫',garden:'田园背带',star:'星星睡衣',lilac:'雾紫裙'}
   const outfits=()=>Object.fromEntries(Object.keys(species).map(id=>[id,{hood:'none',coat:'none'}]))
   const acts = {
     sit:'发呆', walk:'散步', run:'奔跑', left:'左爪拍', right:'右爪拍', both:'双爪拍',
@@ -226,6 +228,6 @@ const Paw = (() => {
       return false
     }
   }
-  return {hoods,coats,pointers,colors,species, acts, duration, labels, bindings, trails, defaults, ranges, clean, clamp, Gestures, Motion, Timer,Yarn,Moments,visibility}
+  return {groups,hoods,coats,pointers,colors,species, acts, duration, labels, bindings, trails, defaults, ranges, clean, clamp, Gestures, Motion, Timer,Yarn,Moments,visibility}
 })()
 if(typeof module!=='undefined') module.exports=Paw

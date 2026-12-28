@@ -1,10 +1,21 @@
-name: PawPal desktop packages
+name: PawPal Release
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Create a GitHub Release draft after all checks pass
+        type: boolean
+        default: false
+
 permissions:
   contents: read
+
 jobs:
   build:
+    name: Build and check ${{ matrix.platform }}
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -16,52 +27,109 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Locate PawPal
+          cache: npm
+      - name: Confirm package version
         shell: bash
         run: |
-          if [[ -e PawPal/native/Mouse.swift ]]; then echo "project=PawPal" >> "$GITHUB_ENV"
-          else echo "project=." >> "$GITHUB_ENV"; fi
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag must match package.json (v$version)"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Install and test
-        working-directory: ${{ env.project }}
         run: |
           npm ci --no-audit --no-fund
           npm test
-      - name: Build
-        working-directory: ${{ env.project }}
+        shell: bash
+      - name: Build desktop packages
         run: npm run dist:${{ matrix.platform }}
-      - name: Check both disk images and their apps
+      - name: Mount and check both disk images
         if: runner.os == 'macOS'
-        working-directory: ${{ env.project }}
         shell: bash
         run: |
           set -euo pipefail
           for arch in arm64 x64; do
-            images=(release/*-"$arch".dmg)
-            test -f "${images[0]}"
-            hdiutil verify "${images[0]}"
+            image="release/PawPal-$VERSION-mac-$arch.dmg"
+            hdiutil verify "$image"
             vol=$(mktemp -d)
-            hdiutil attach -readonly -nobrowse -mountpoint "$vol" "${images[0]}"
+            hdiutil attach -readonly -nobrowse -mountpoint "$vol" "$image"
+            trap 'hdiutil detach "$vol"' EXIT
             test -x "$vol/PawPal.app/Contents/Resources/PawInput"
             test -L "$vol/Applications"
+            test -s "$vol/.DS_Store"
+            test -n "$(find "$vol/.background" -type f -size +0c -print -quit)"
+            lipo -verify_arch "${arch/x64/x86_64}" "$vol/PawPal.app/Contents/MacOS/PawPal"
+            lipo -verify_arch arm64 x86_64 "$vol/PawPal.app/Contents/Resources/PawInput"
             codesign --verify --deep --strict "$vol/PawPal.app"
             hdiutil detach "$vol"
+            trap - EXIT
           done
-      - name: Check packaged Windows app
+      - name: Check Windows payloads and desktop interaction
         if: runner.os == 'Windows'
-        working-directory: ${{ env.project }}
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
+          node tests/installer.cjs
           node tests/packages.cjs
           node tests/ui.cjs --packaged
           node tests/portable.cjs
+      - name: Install and uninstall in a temporary folder
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          PAWPAL_RUNNER: ${{ runner.environment }}
+        run: .\tests\setup.ps1 -Install
       - uses: actions/upload-artifact@v4
         with:
           name: PawPal-${{ matrix.platform }}
           path: |
-            ${{ env.project }}/release/*.exe
-            ${{ env.project }}/release/*.dmg
+            release/PawPal-Setup-*.exe
+            release/PawPal-Portable-*.exe
+            release/PawPal-*.dmg
+          compression-level: 0
           if-no-files-found: error
+
+  release:
+    name: Assemble release draft
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (inputs.draft && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    concurrency: pawpal-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: PawPal-*
+          path: packages
+          merge-multiple: true
+      - name: Verify files and prepare a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists. No assets were overwritten."
+            exit 1
+          fi
+          cd packages
+          files=("PawPal-Setup-$version-x64.exe" "PawPal-Portable-$version-x64.exe" "PawPal-$version-mac-arm64.dmg" "PawPal-$version-mac-x64.dmg")
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "PawPal $version" \
+            --notes-file ../docs/RELEASE.md "${files[@]}" SHA256SUMS.txt

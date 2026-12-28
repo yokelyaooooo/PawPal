@@ -53,7 +53,7 @@ const before=process.argv.includes('--before')
       const data=await page.evaluate(view=>{
         const sheet=document.createElement('canvas')
         const c=sheet.getContext('2d'),w=163,h=140
-        const rows=view==='angles'?6:10
+        const rows=view==='angles'?6:Object.keys(Paw.species).length
         sheet.width=w*8;sheet.height=h*rows
         if(view==='flat')Model.paint=()=>false
         for(let j=0;j<rows;j++){
@@ -118,6 +118,6 @@ const before=process.argv.includes('--before')
       }
     }
     assert.deepEqual(errors,[])
-    console.log('Rendered all ten walk and run cycles, dressed views and 2D fallback')
+    console.log('Rendered all walk and run cycles, dressed views and 2D fallback')
   }finally{await browser.close()}
 })()

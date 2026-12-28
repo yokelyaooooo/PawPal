@@ -111,7 +111,9 @@ function renderPointer(s){
 }
 function showGroup(group){
   $$('[data-group]').forEach(el=>el.setAttribute('aria-pressed',Number(el.dataset.group)===group))
-  $$('[data-pet]').forEach((el,i)=>el.hidden=Math.floor(i/5)!==group)
+  const ids=Paw.groups[group]
+  $('#pets').style.setProperty('--columns',ids.length)
+  $$('[data-pet]').forEach(el=>el.hidden=!ids.includes(el.dataset.pet))
 }
 function wear(patch){
   const {pet,outfits}=settings
@@ -150,7 +152,7 @@ function renderWardrobe(s,changed){
       Art.draw(c,s.pet,32,33,62,{outfit:{hood:id}},true)
     }
   }
-  if(changed)showGroup(Math.floor(Object.keys(Paw.species).indexOf(s.pet)/5))
+  if(changed)showGroup(Paw.groups.findIndex(group=>group.includes(s.pet)))
 }
 function setupBox(){
   const box=$('#box')
