@@ -199,9 +199,3 @@ npm start
 欢迎通过 [Issues](https://github.com/yokelyaooooo/PawPal/issues) 分享玩法想法或报告问题。遇到动画异常时，请附上系统、屏幕缩放比例、伙伴和装扮、触发步骤以及预期表现。短录屏能帮助定位落爪和转向问题，录制前请遮住私人信息。
 
 提交 Pull Request 前请运行 `npm test`。如果改了界面或桌面交互，也请运行 `npm run test:ui`，并附一张截图或一段动图。
-
-## 致谢与第三方许可
-
-角色、玩具和风景由代码绘制。指针与拍爪交互参考了 [Cat Cursor](https://www.catcursor.space/)、[PawCursor](https://github.com/miniongk/PawCursor) 和 [PawCursor 跨平台版](https://github.com/EightOrange/PawCursor) 的公开演示。
-
-猫叫音效由 Sound 生成。Nunito 拉丁字体使用 [SIL Open Font License](assets/OFL.txt)，GIF 编码器 gifenc 使用 [MIT 许可证](assets/gifenc-LICENSE.md)。这两份许可分别适用于对应的第三方资源。
