@@ -84,17 +84,20 @@ async function photos(){
   })
   assert.equal(await main.evaluate(()=>window.paw.picture('save',new Uint8Array(14))),'error')
   assert.equal(await main.evaluate(()=>window.paw.picture('gif',new Uint8Array(72))),'error')
-  // Hidden Electron windows can throttle rAF. Exercise the same renderer with
-  // a deterministic series of timestamps ending at the current live clock.
-  await main.evaluate(()=>{
+  // On a software renderer, drawing these frames can take longer than the
+  // three-second history. Hold the last pose until the actual photo shortcut
+  // snapshots the timeline, so a live animation tick can't evict the samples.
+  const sampleCount=await main.evaluate(()=>{
     const now=performance.now()
     stage.reset()
     stage.last=now-2470
     stage.motion.reset(now-2400)
     stage.motion.action('love',now-2400)
     for(let k=60;k>=0;k--)stage.paint(now-k*40)
+    stage.frozen=true
+    return stage.moments.take().length
   })
-  assert.ok(await main.evaluate(()=>stage.moments.take().length>=60))
+  assert.equal(sampleCount,61,'expected all 61 frames of the 2.4s photo sequence')
   await main.keyboard.press(mac?'Meta+s':'Control+s')
   await main.waitForSelector('#photo[open]')
   const last=await main.evaluate(()=>Number(document.querySelector('#seek').max))
