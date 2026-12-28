@@ -77,8 +77,8 @@ jobs:
           }
           precondition(Set(sizes) == ["700x492", "1400x984"], "Unexpected artwork sizes: \(sizes)")
           SWIFT
-            lipo -verify_arch "${arch/x64/x86_64}" "$vol/PawPal.app/Contents/MacOS/PawPal"
-            lipo -verify_arch arm64 x86_64 "$vol/PawPal.app/Contents/Resources/PawInput"
+            lipo "$vol/PawPal.app/Contents/MacOS/PawPal" -verify_arch "${arch/x64/x86_64}"
+            lipo "$vol/PawPal.app/Contents/Resources/PawInput" -verify_arch arm64 x86_64
             codesign --verify --deep --strict "$vol/PawPal.app"
             hdiutil detach "$vol"
             trap - EXIT
