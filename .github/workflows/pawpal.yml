@@ -22,7 +22,7 @@ jobs:
         include:
           - os: windows-latest
             platform: win
-          - os: macos-15
+          - os: macos-26-intel
             platform: mac
     runs-on: ${{ matrix.os }}
     steps:
@@ -64,7 +64,19 @@ jobs:
             test -x "$vol/PawPal.app/Contents/Resources/PawInput"
             test -L "$vol/Applications"
             test -s "$vol/.DS_Store"
-            test -n "$(find "$vol/.background" -type f -size +0c -print -quit)"
+            # dmgbuild embeds the two PNG scales as a single hidden TIFF.
+            test -s "$vol/.background.tiff"
+            xcrun swift - "$vol/.background.tiff" <<'SWIFT'
+          import Foundation
+          import ImageIO
+          let url = URL(fileURLWithPath: CommandLine.arguments.last!)
+          let source = CGImageSourceCreateWithURL(url as CFURL, nil)!
+          let sizes = (0..<CGImageSourceGetCount(source)).map { i -> String in
+              let frame = CGImageSourceCreateImageAtIndex(source, i, nil)!
+              return "\(frame.width)x\(frame.height)"
+          }
+          precondition(Set(sizes) == ["700x492", "1400x984"], "Unexpected artwork sizes: \(sizes)")
+          SWIFT
             lipo -verify_arch "${arch/x64/x86_64}" "$vol/PawPal.app/Contents/MacOS/PawPal"
             lipo -verify_arch arm64 x86_64 "$vol/PawPal.app/Contents/Resources/PawInput"
             codesign --verify --deep --strict "$vol/PawPal.app"
