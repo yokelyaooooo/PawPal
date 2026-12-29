@@ -57,6 +57,7 @@
         <div id="groups" role="group" aria-label="伙伴分组">
           <button data-group="0" aria-pressed="true">经典伙伴</button>
           <button data-group="1" aria-pressed="false">更多猫咪</button>
+          <button data-group="2" aria-pressed="false">小绵羊</button>
         </div>
       </div>
       <div id="pets"></div>
@@ -102,14 +103,29 @@
     <div id="restSetting"></div>
   </section>
   <section class="panel page" id="focus" hidden>
-    <h2><i data-icon="timer"></i>专注时钟</h2>
+    <div class="row clockTitle">
+      <h2><i data-icon="timer"></i>专注时钟</h2>
+      <span id="today" title="只统计今天完整结束的专注时段" aria-live="polite">今日 0 轮 · 0 分钟</span>
+    </div>
     <div class="clock">
       <div id="dial"><div><b id="time">25:00</b><span id="clockState">准备专注</span></div></div>
       <div id="minutes"><button data-m="15">15 分钟</button><button data-m="25">25 分钟</button><button data-m="45">45 分钟</button>
       <label><input type="number" min="1" max="120" id="custom" placeholder="自定" aria-label="自定分钟数"></label></div>
-      <div class="row controls"><button id="timerButton" class="primary"></button><button id="timerReset" class="round" data-icon="refresh" title="重置时钟" aria-label="重置时钟"></button></div>
+      <div class="row controls">
+        <button id="timerButton" class="primary"></button>
+        <button id="breakButton">休息 5 分钟</button>
+        <button id="timerReset" class="round" data-icon="refresh" title="重置时钟" aria-label="重置时钟"></button>
+      </div>
     </div>
     <div class="row quiet"><div><strong>安静陪伴</strong><p>专注时趴下休息，暂停音效和拖尾。</p></div><button data-toggle="quiet" class="switch" role="switch" aria-label="安静陪伴"></button></div>
+    <div class="row hydration">
+      <div><label for="water">喝水提醒</label><p>专注中暂缓，解锁后重新计时。</p></div>
+      <select id="water" aria-label="喝水提醒间隔">
+        <option value="0">关闭</option><option value="30">每 30 分钟</option>
+        <option value="45">每 45 分钟</option><option value="60">每 60 分钟</option>
+        <option value="90">每 90 分钟</option>
+      </select>
+    </div>
   </section>
 </main>
 <dialog id="box" aria-labelledby="boxTitle">

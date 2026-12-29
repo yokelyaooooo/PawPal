@@ -13,8 +13,8 @@ let panel,overlay,tray,toys,settings,child,saveJob,shortcut,helperReady=false,qu
 let loading=false,active=false,ready=false,displayKey='',last,locked=false,watchId,lastMove=0
 let retryJob,retries=0,stableJob
 const retryDelays=[750,2000,5000]
-const timer=new Paw.Timer()
-let total, completedNotice
+const timer=new Paw.Timer(), water=new Paw.WaterReminder()
+let completedNotice,dayKey
 const key='CommandOrControl+Shift+P'
 const keys=(mac?'⌘ ⇧ ':'Ctrl + Shift + ')+'P'
 const test=process.env.PAWPAL_TEST_DIR
@@ -54,6 +54,10 @@ function register(){
 function save(value,fromPanel=false){
   const prev=settings
   settings=Paw.clean(value)
+  // Only the main clock can credit a session. A stale settings IPC message
+  // from the window must not replace a just-completed round.
+  if(fromPanel){settings.today=prev.today;settings.focusMinutes=prev.focusMinutes}
+  if(settings.water!==prev.water)water.reset(Date.now(),settings.water)
   if(settings.shortcut!==prev.shortcut)register()
   if(settings.enabled!==prev.enabled) {
     if(settings.enabled)startHelper()
@@ -82,14 +86,24 @@ function play(action){
 }
 function menu(){
   if(!tray)return
-  tray.setToolTip('PawPal · '+settings.names[settings.pet]+(settings.enabled?'':' · 已暂停'))
+  clockTooltip()
+  const mode=timer.kind==='break'?'休息':'专注'
+  const inRound=timer.state==='running'||timer.state==='paused'
+  const timerItems=inRound?[
+    {label:(timer.state==='running'?'暂停':'继续')+mode,click:()=>tick(timer.state==='running'?'pause':'resume')},
+    {label:'结束本轮',click:()=>tick('reset')}
+  ]:[
+    {label:'专注 '+settings.focusMinutes+' 分钟',click:()=>tick('start',settings.focusMinutes)},
+    {label:'休息 5 分钟',click:()=>tick('break',5)}
+  ]
   const items=[
     {label:'打开 PawPal',click:open},
     {label:settings.enabled?'暂停跟随':'恢复跟随',accelerator:shortcut?key:undefined,registerAccelerator:false,click:toggle},
     {label:'选择伙伴',submenu:Object.keys(Paw.species).map(pet=>({
       label:settings.names[pet].replaceAll('&','&&')+' · '+Paw.species[pet][1],type:'radio',checked:settings.pet===pet,click:()=>save({...settings,pet})
     }))},
-    {label:'互动一下',submenu:['yarn','pat','fish','love','roll','tumble','push','typing','busy','sleep','meow','wake','spin'].map(a=>({label:Paw.acts[a],click:()=>play(a)}))},
+    {label:'专注时钟',submenu:timerItems},
+    {label:'互动一下',submenu:['wave','sip','yarn','pat','fish','love','roll','tumble','push','typing','busy','sleep','meow','wake','spin'].map(a=>({label:Paw.acts[a],click:()=>play(a)}))},
     {label:'玩具鼠标穿透',type:'checkbox',checked:settings.toyPass,click:()=>save({...settings,toyPass:!settings.toyPass})},
     {label:'收起桌面玩具',click:()=>toys.dismiss()},
     {label:'互动音效',type:'checkbox',checked:settings.sound,click:()=>save({...settings,sound:!settings.sound})},
@@ -116,7 +130,7 @@ function startHelper(){
     }
     if(name==='typing'){
       if(test||settings.bindings.typing==='none'||locked||!settings.enabled||toys.target()||
-         (settings.quiet&&timer.state==='running'))return
+         (settings.quiet&&timer.focusing))return
       if(active)send(overlay,'event',name)
       else if(panel.isVisible()&&panel.isFocused())send(panel,'event',name)
       return
@@ -132,7 +146,7 @@ function startHelper(){
     // uses the new hotspot and monitor. Keep just one polling timer.
     if(['left','right','middle','up'].includes(name))samplePointer()
     if(active)send(overlay,'event',name)
-    else if(name==='volume'&&settings.enabled&&panel.isVisible()&&!(settings.quiet&&timer.state==='running'))send(panel,'action',settings.bindings.volume)
+    else if(name==='volume'&&settings.enabled&&panel.isVisible()&&!(settings.quiet&&timer.focusing))send(panel,'action',settings.bindings.volume)
   })
   const end=()=>{
     if(proc!==child)return
@@ -201,31 +215,75 @@ function track(){
   if(!quitting)watchId=setTimeout(track,samplePointer())
 }
 function setQuiet(){
-  const quiet=settings.quiet&&timer.state==='running'
+  const quiet=settings.quiet&&timer.focusing
   if(quiet&&toys?.exists())toys.dismiss()
   send(overlay,'quiet',quiet)
 }
-function clockState(){return {...timer,total}}
-function tick(cmd,minutes){
-  if(cmd==='start'&&Number.isInteger(minutes)&&minutes>=1&&minutes<=120)total=minutes
-  if(timer.update(cmd,Date.now(),minutes)){
-    const body=settings.names[settings.pet]+' 陪你专注了 '+total+' 分钟，起来活动一下吧。'
-    if(Notification.isSupported()){
-      completedNotice=new Notification({title:'专注完成',body,icon})
-      completedNotice.on('click',open)
-      completedNotice.show()
-    }
-    send(panel,'message',body)
-    playOnFinish()
-  }
-  send(panel,'timer',clockState())
-  setQuiet()
+function clockState(now=Date.now()){
+  return {...timer,focusMinutes:settings.focusMinutes,today:Paw.focusToday(settings.today,now)}
 }
-function playOnFinish(){send(panel,'action','love');send(overlay,'action','love')}
+function clockTooltip(){
+  const active=timer.state==='running'||timer.state==='paused'
+  const s=Math.ceil(timer.left/1000)
+  const remain=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+  const clock=active?' · '+(timer.kind==='break'?'休息':'专注')+' '+remain+(timer.state==='paused'?' 已暂停':''):''
+  tray?.setToolTip('PawPal · '+settings.names[settings.pet]+(settings.enabled?'':' · 跟随已暂停')+clock)
+}
+function notify(title,body,action){
+  if(!test&&!locked&&Notification.isSupported()){
+    completedNotice=new Notification({title,body,icon,silent:true})
+    completedNotice.on('click',open)
+    completedNotice.show()
+  }
+  send(panel,'message',body)
+  send(panel,'action',action)
+  if(settings.enabled&&!locked)send(overlay,'action',action)
+}
+function tick(cmd,minutes,now=Date.now()){
+  const before=timer.state
+  const finished=timer.update(cmd,now,minutes)
+  const resting=timer.kind==='break'
+  if(before!==timer.state){
+    if(cmd==='start'&&timer.focusing&&settings.focusMinutes!==timer.total){
+      settings.focusMinutes=timer.total
+      write()
+    }
+    setQuiet()
+    menu()
+  }else clockTooltip()
+  if(finished){
+    if(!resting){
+      settings.today=Paw.focusToday(settings.today,timer.deadline,timer.total)
+      write()
+    }
+    const body=settings.names[settings.pet]+(resting?' 提醒你，休息结束啦。':' 陪你专注了 '+timer.total+' 分钟，起来活动一下吧。')
+    notify(resting?'休息结束':'专注完成',body,resting?'wave':'love')
+    // Keep a deferred water reminder from obscuring the completion animation.
+    if(water.due)water.due=Math.max(water.due,now+15000)
+  }else if(cmd==='break'&&before!==timer.state){
+    send(panel,'action','sip')
+    if(settings.enabled)send(overlay,'action','sip')
+  }
+  send(panel,'timer',clockState(now))
+}
+function updateClock(){
+  const now=Date.now()
+  if(timer.state==='running')tick(null,null,now)
+  const day=new Date(now).toDateString()
+  if(day!==dayKey){
+    dayKey=day
+    send(panel,'timer',clockState(now))
+  }
+  if(water.check(now,settings.water,locked||timer.focusing)){
+    notify('喝口水吧',settings.names[settings.pet]+' 捧起了小杯子，和你一起喝水。','sip')
+  }
+}
 function start(){
   app.setAppUserModelId('com.pawpal.cursor')
   const stored=loadPreferences(prefsFile())
   settings=stored.settings
+  dayKey=new Date().toDateString()
+  water.reset(Date.now(),settings.water)
   Menu.setApplicationMenu(mac?Menu.buildFromTemplate([{label:'PawPal',submenu:[{role:'hide'},{role:'quit'}]},{role:'editMenu'}]):null)
   const webPreferences={preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}
   app.on('web-contents-created',(_,contents)=>{
@@ -252,7 +310,7 @@ function start(){
   overlay.setIgnoreMouseEvents(true)
   overlay.setAlwaysOnTop(true,'screen-saver')
   toys=require('./toys.cjs')({panel,overlay,webPreferences,send,test,passThrough:()=>settings.toyPass,canPlay:()=>
-    !settings.enabled||locked?'先开启桌面跟随，再放出玩具':settings.quiet&&timer.state==='running'?'伙伴正在安静陪伴，稍后再玩吧':''})
+    !settings.enabled||locked?'先开启桌面跟随，再放出玩具':settings.quiet&&timer.focusing?'伙伴正在安静陪伴，稍后再玩吧':''})
   if(mac)overlay.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true})
   overlay.webContents.on('did-finish-load',()=>{
     send(overlay,'settings',settings);setQuiet();ready=true;last=null
@@ -260,7 +318,9 @@ function start(){
   overlay.webContents.on('render-process-gone',()=>{ready=false;hidePet();if(!quitting)overlay.reload()})
   for(const ev of ['display-metrics-changed','display-removed','display-added'])screen.on(ev,()=>{last=null;displayKey='';toys.dismiss()})
   for(const ev of ['lock-screen','suspend'])powerMonitor.on(ev,()=>{locked=true;toys.dismiss();hidePet();stopHelper()})
-  for(const ev of ['unlock-screen','resume'])powerMonitor.on(ev,()=>{locked=false;startHelper()})
+  for(const ev of ['unlock-screen','resume'])powerMonitor.on(ev,()=>{
+    locked=false;water.reset(Date.now(),settings.water);startHelper()
+  })
   ipcMain.handle('init',()=>({settings,timer:clockState(),health:health(),version:app.getVersion()}))
   let saving=false
   ipcMain.handle('picture',async(e,kind,bytes)=>{
@@ -308,6 +368,6 @@ function start(){
   panel.loadFile(path.join(root,'src/index.html'))
   overlay.loadFile(path.join(root,'src/overlay.html'))
   startHelper()
-  setInterval(()=>{if(timer.state==='running')tick()},500)
+  setInterval(updateClock,500)
   track()
 }

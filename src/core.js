@@ -4,10 +4,12 @@ const Paw = (() => {
     coal: ['煤球', '黑猫'], marmalade: ['橘子', '橘猫'], border: ['布丁', '边牧'],
     panda: ['团团', '熊猫'], capy: ['卡皮', '水豚'],
     british:['蓝莓','英短蓝猫'], ragdoll:['雪糕','布偶猫'], siamese:['摩卡','暹罗猫'],
-    calico:['糯米','三花猫'], silver:['芝麻','美短银虎斑'], lamb:['棉花糖','小绵羊']
+    calico:['糯米','三花猫'], silver:['芝麻','美短银虎斑'], lamb:['棉花糖','小绵羊'],
+    latte:['奶盖','冷脸卷角羊'], peach:['桃桃','桃花绵羊']
   }
   // Picker layout is independent of the stable material IDs in species.
-  const groups=[['coal','marmalade','border','panda','capy','lamb'],['british','ragdoll','siamese','calico','silver']]
+  const sheep=['lamb','latte','peach']
+  const groups=[['coal','marmalade','border','panda','capy'],['british','ragdoll','siamese','calico','silver'],sheep]
   // The order is shared with the shader's numeric material IDs.
   const hoods={none:'无头套',bunny:'软糖兔',frog:'小青蛙',berry:'鲜草莓',bear:'奶茶熊',chick:'蛋黄鸡'}
   const coats={none:'无衣服',sailor:'水手衫',bee:'蜜蜂装',berry:'草莓衫',garden:'田园背带',star:'星星睡衣',lilac:'雾紫裙'}
@@ -16,11 +18,11 @@ const Paw = (() => {
     sit:'发呆', walk:'散步', run:'奔跑', left:'左爪拍', right:'右爪拍', both:'双爪拍',
     sleep:'打盹', wake:'伸懒腰', yarn:'毛线球', roll:'撒娇打滚', tumble:'翻跟头', push:'推着跑', spin:'转圈圈',
     dizzy:'晕乎乎', meow:'喵一声', pat:'摸摸头', fish:'小鱼干', love:'比心',
-    busy:'陪你等', typing:'敲键盘', jump:'蹦一下', none:'无反应'
+    busy:'陪你等', typing:'敲键盘', jump:'蹦一下', wave:'挥挥手', sip:'喝口水', none:'无反应'
   }
   const duration = {left:540,right:540,both:540,walk:1400,run:1100,sit:1500,
     yarn:3100,wake:1050,sleep:5000,roll:1960,tumble:1080,push:2400,spin:760,dizzy:1800,meow:1090,
-    pat:1930,fish:2100,love:1850,busy:3200,typing:3200,jump:750}
+    pat:1930,fish:2100,love:1850,busy:3200,typing:3200,jump:750,wave:2150,sip:3300}
   const bindings = {left:'left',right:'right',middle:'both',wheel:'roll',drag:'push',
     volume:'meow',shake:'dizzy',busy:'busy',typing:'typing'}
   const labels = {left:'左键单击',right:'右键单击',middle:'中键单击',wheel:'滚动滚轮',
@@ -31,7 +33,7 @@ const Paw = (() => {
   const ranges = {pointerSize:[8,32],size:[32,128], gap:[8,100], speed:[1,10], rest:[3,120], volume:[0,100],opacity:[20,100]}
   const defaults = {outfits:outfits(),pet:'coal',enabled:true,pointer:"dot",pointerSize:14,color:"honey",impact:true, size:72,gap:36,speed:6,trail:'none',rest:10,
     sound:false,volume:45,scene:4, names:Object.fromEntries(Object.entries(species).map(([k,[v]])=>[k,v])),
-    bindings,toyPass:true,shortcut:false,quiet:true,ambient:true,autoFade:false,opacity:100}
+    bindings,toyPass:true,shortcut:false,quiet:true,ambient:true,autoFade:false,opacity:100,water:0,focusMinutes:25,today:null}
   const clamp = (x,a,b)=>Math.max(a, Math.min(b,x))
   function clean(input) {
     const obj = input || {}
@@ -41,6 +43,13 @@ const Paw = (() => {
     }
     for(const key of ['enabled','sound','shortcut','quiet','impact','ambient','autoFade','toyPass']) if(typeof obj[key]==='boolean') out[key]=obj[key]
     if([0,1,2,3,4,5].includes(obj.scene)) out.scene=obj.scene
+    if([30,45,60,90].includes(obj.water))out.water=obj.water
+    if(Number.isInteger(obj.focusMinutes)&&obj.focusMinutes>=1&&obj.focusMinutes<=120)out.focusMinutes=obj.focusMinutes
+    const day=obj.today
+    if(day&&typeof day.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(day.date)&&
+        Number.isSafeInteger(day.sessions)&&day.sessions>0&&Number.isSafeInteger(day.minutes)&&day.minutes>=day.sessions){
+      out.today={date:day.date,sessions:day.sessions,minutes:day.minutes}
+    }
     for(const [key,[lo,hi]] of Object.entries(ranges)) {
       if(Number.isFinite(obj[key])) out[key]=clamp(Math.round(obj[key]),lo,hi)
     }
@@ -209,12 +218,32 @@ const Paw = (() => {
       return now-this.start<3100
     }
   }
+  // Only the most recent day's totals are stored. Assign a completed round to
+  // its local finish date, including when the computer slept across midnight.
+  function focusToday(previous,now,minutes=0){
+    const local=new Date(now)
+    const date=[local.getFullYear(),local.getMonth()+1,local.getDate()].map(n=>String(n).padStart(2,'0')).join('-')
+    const current=previous?.date===date?previous:{date,sessions:0,minutes:0}
+    return minutes?{date,sessions:current.sessions+1,minutes:current.minutes+minutes}:current
+  }
+  class WaterReminder {
+    reset(now,interval){this.due=interval?now+interval*60000:0}
+    check(now,interval,blocked){
+      if(!interval||!this.due||now<this.due||blocked)return false
+      this.reset(now,interval)
+      return true
+    }
+  }
   // A fixed deadline keeps the timer accurate when the settings window is hidden.
   class Timer {
     constructor(){this.clear()}
-    clear(){this.state='idle'; this.left=0; this.deadline=0}
+    clear(){this.state='idle';this.kind='focus';this.total=0;this.left=0;this.deadline=0}
+    get focusing(){return this.kind==='focus'&&this.state==='running'}
     update(cmd,now,minutes){
-      if(cmd==='start' && Number.isInteger(minutes) && minutes>=1 && minutes<=120) {
+      if((cmd==='start'||cmd==='break') && (this.state==='idle'||this.state==='done') &&
+        Number.isInteger(minutes) && minutes>=1 && minutes<=120) {
+        this.kind=cmd==='break'?'break':'focus'
+        this.total=minutes
         this.left=minutes*60000;this.state='running';this.deadline=now+this.left
       } else if(cmd==='reset') this.clear()
       else if(cmd==='resume' && this.state==='paused') {this.deadline=now+this.left;this.state='running'}
@@ -228,6 +257,6 @@ const Paw = (() => {
       return false
     }
   }
-  return {groups,hoods,coats,pointers,colors,species, acts, duration, labels, bindings, trails, defaults, ranges, clean, clamp, Gestures, Motion, Timer,Yarn,Moments,visibility}
+  return {groups,sheep,hoods,coats,pointers,colors,species, acts, duration, labels, bindings, trails, defaults, ranges, clean, clamp, Gestures, Motion, Timer,WaterReminder,focusToday,Yarn,Moments,visibility}
 })()
 if(typeof module!=='undefined') module.exports=Paw

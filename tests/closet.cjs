@@ -14,10 +14,10 @@ const assert=require('node:assert/strict')
     for(const name of ['core','pet','model','rig','character'])await page.addScriptTag({path:path.resolve('src',name+'.js')})
     for(const test of ['lineup','fit','wardrobe','flat']){
       const data=await page.evaluate(test=>{
-        const cols=Paw.groups[0].length
+        const cols=test==='lineup'?Math.max(...Paw.groups.map(g=>g.length)):6
         const hoods=Object.keys(Paw.hoods).slice(1),coats=Object.keys(Paw.coats).slice(1)
         const sheet=document.createElement('canvas')
-        const rows=test==='fit'?6:test==='wardrobe'?3:2
+        const rows=test==='fit'?6:test==='wardrobe'?3:Paw.groups.length
         const w=test==='fit'?212:256,h=w
         sheet.width=w*cols;sheet.height=h*rows
         if(test==='flat')Model.paint=()=>false
@@ -26,7 +26,7 @@ const assert=require('node:assert/strict')
         c.fillRect(0,0,w*cols,h*rows)
         for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
           const anim=new Rig.Animator()
-          let id=Paw.groups[j%2][i]||"lamb"
+          let id=Paw.groups[j%Paw.groups.length][i]||Paw.sheep[i%3]
           let outfit={hood:hoods[i]||'none',coat:coats[i]||'none'}
           if(test==='lineup')outfit={}
           if(test==='wardrobe'){

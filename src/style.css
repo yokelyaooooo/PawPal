@@ -113,7 +113,25 @@ p,small{font-size:13px;color:var(--dim);font-weight:500;line-height:1.6}
 .mapping select,.soft,#minutes button,#minutes input,form input{background:#f7f6f2;padding:8px 12px;border-radius:10px}
 .mapping .round{color:#986211;background:#fff3d2;width:32px;height:32px}
 #restSetting,.quiet{padding-top:18px;border-top:1px solid var(--line)}
-.clock{display:flex;flex:1;align-items:center;flex-direction:column;justify-content:space-evenly;min-height:350px;gap:12px}
+.clock{display:flex;flex:1;align-items:center;flex-direction:column;justify-content:space-evenly;min-height:320px;gap:12px}
+.clockTitle,#focus .quiet,.hydration{flex-shrink:0;gap:8px}
+#today{border-radius:20px;background:var(--bg);font-size:13px;font-weight:700;padding:7px 12px;color:var(--dim);white-space:nowrap}
+.hydration{border-top:1px solid var(--line);padding-top:14px}
+.hydration label{font-weight:700}
+.hydration p{margin-top:5px}
+#water{padding:9px 11px;cursor:pointer;border-radius:12px;background:var(--bg);font-size:14px}
+#breakButton{border-radius:14px;background:#dff5ed;color:#225d57;font-size:14px;font-weight:750;padding:11px 14px}
+#breakButton:hover{background:#c9f0e4}
+#focus.resting #dial{background:conic-gradient(#55c7b1 var(--progress),#d4efe9 0)}
+body:not(.moon) #focus.resting #dial>div{background:#f1fbf9;color:#1e6557}
+body:not(.moon) #focus.resting #clockState{color:#387169}
+@media(max-height:715px),(max-width:880px){
+  #focus .clock{min-height:274px;gap:8px}
+  #focus .quiet,.hydration{padding-top:11px}
+  #focus #dial{width:160px}
+  #focus #dial>div{width:144px}
+  #focus .controls{gap:9px}
+}
 #dial,#dial>div{display:grid;place-content:center;border-radius:50%}
 #dial{width:clamp(175px,30vh,260px);aspect-ratio:1;background:conic-gradient(var(--accent) var(--progress),#fff1d2 0)}
 #dial>div{background:#fffaf0;width:clamp(158px,calc(30vh - 18px),242px);aspect-ratio:1;text-align:center}
@@ -330,7 +348,18 @@ dialog[open],.page:not([hidden]){animation:enter .18s ease-out}
 #loose canvas,#tricks canvas{width:68px;height:68px;pointer-events:none;transition:transform .24s}
 #loose button:hover canvas,#tricks button:hover canvas{transform:translateY(-4px) rotate(9deg)}
 #loose button:hover,#tricks button:hover{box-shadow:0 4px 12px #55362316}
-#tricks{margin:10px 0 0}
+#tricks{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:10px 0 0}
+#tricks canvas{max-width:100%;object-fit:contain}
+.friends{container-type:inline-size}
+@container (max-width:414px){
+  .friends #groups{gap:0}
+  .friends #groups button{font-size:12px;padding:5px 7px}
+  .friends h2{font-size:16px;white-space:nowrap}
+}
+@container (max-width:307px){
+  .friends h2 i{display:none}
+  .friends #groups button{padding-inline:5px}
+}
 #tricks button{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:6px 0 11px}
 #tricks canvas{width:62px;height:62px}
 [data-toy=yarn]{touch-action:none}

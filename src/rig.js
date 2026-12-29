@@ -107,7 +107,12 @@ const Rig = (() => {
       this.keys+=dt*(15.6+2.1*sin(3.3*t)+1.3*cos(6.1*t))
       const beat=sin(this.keys)
       const presses=[-1,1].map(side=>smooth(side*beat,.48,.91))
-      const posed=desk||wait||rolling||pushing||act('pat')||act('fish')||act('love')||act('meow')||attack||sleep
+      const wave=act('wave')?smooth(u,0,.2)*(1-smooth(u,.78,1)):0
+      const hello=wave*sin((u-.22)*tau*3.15)
+      const cup=act('sip')?smooth(u,0,.18)*(1-smooth(u,.83,1)):0
+      const sip=cup*smooth(u,.13,.39)*(1-smooth(u,.68,.91))
+      const gulp=sip*(.5+.5*cos(tau*(u-.47)*5.6))
+      const posed=desk||wait||act('wave')||act('sip')||rolling||pushing||act('pat')||act('fish')||act('love')||act('meow')||attack||sleep
       const moving=!desk&&!rolling&&velocity>.17&&!sleep&&!attack&&!catchBall
       const intended=!f.tracking&&(act('run')||act('walk')||pushing)
       const speed=pushing&&intended?2.55:moving?velocity:intended?(act('run')?4.2:.84):0
@@ -132,6 +137,7 @@ const Rig = (() => {
       if(moving&&velocity>.33)this.bearing=atan2(vx,vy)
       if(!moving)this.bearing=this.yaw.value
       if(desk)targetYaw=-.21+.026*cos(t*2.5)
+      else if(act('wave')||act('sip'))targetYaw=act('wave')?.19:-.18
       else if(wait&&!moving)targetYaw=.33+.12*sin(t*2.7)
       else if(pushing)targetYaw=f.pushYaw??1.26
       else if(rolling)targetYaw=act('tumble')?1.07:1.23
@@ -178,6 +184,7 @@ const Rig = (() => {
       const mouth=act('meow')?pulse(u,.12,.38,.81):fish*abs(sin(14*t))+love*.56
       return {t,yaw,neck,tilt,look:step('look',look),high:step('high',high),down,gait,fast,
         stride:this.stride,stand,leap,wind,roll,tumble,tuck,kick,push,typing,waiting,presses,beat,spin,wake,pat,fish,love,mouth,closed,happy,
+        wave,hello,cup,sip,gulp,
         turn,lag,drape,fold,wrap,chin,asleep:smooth(this.nap,.91,1),sleepSide:this.sleepSide,
         tap,target,catchBall,both:act('both'),attack:step('attack',Number(attack),27),dizzy:step('dizzy',Number(act('dizzy'))),
         pawL:left?tap.raise:step('pawL',f.flip?swat:0,37),
@@ -192,7 +199,7 @@ const Rig = (() => {
     const animal=species.indexOf(animalId)
     const hood=max(0,hoods.indexOf(outfit.hood)),coat=max(0,coats.indexOf(outfit.coat))
     const british=animal===5,ragdoll=animal===6,siamese=animal===7
-    const dog=animal===2,panda=animal===3,capy=animal===4,lamb=animalId==='lamb'
+    const dog=animal===2,panda=animal===3,capy=animal===4,lamb=catalog.sheep.includes(animalId)
     const {t,yaw,neck,tilt,down:d,gait:g,fast:r,stride:s,stand,wind,leap,roll,spin,
       wake,pat,fish,turn,attack,toy,happy,mouth,closed,portrait,look,high}=m
     const parts=[]
@@ -211,6 +218,7 @@ const Rig = (() => {
     const curled=max(topple,tuck)
     const {fold,chin,wrap,tap}=m
     const hug=lamb?smooth(m.love||0,0,.58):0
+    const {wave=0,hello=0,cup=0,sip=0,gulp=0}=m
     const hit=tap?.dip||0,raised=tap?.raise||0, recoil=tap?.recoil||0
     const breathe=mix(sin(t*2.63),sin(t*2.02),fold)
     const running=g*(1-d)*(1-curled)
@@ -234,12 +242,13 @@ const Rig = (() => {
     const shoulder=fore+running*3+bound*4*cos(s)+hit*9
     const hips=hind-running*5-bound*4*cos(s)
     const pitch=typing*(.24+.048*abs(beat))-waiting*.07+tuck*.77+belly*.24+push*.08+mix(-.19,-.063,chin)+high*.139+toy*.35+fish*.15+running*.085*sin(s-.36)+wake*.22+hit*.14-raised*.1
-    const face=mul(ry(mix(neck,1.06,belly)),mul(rx(pitch),rz(tilt*(1-d)+hug*.16+m.sleepSide*.10*d+pat*.17*sin(t*6.4)+m.dizzy*.29*sin(t*9))))
+    const face=mul(ry(mix(neck,1.06,belly)*(1-cup)),mul(rx(pitch+.24*cup-.24*sip-.09*gulp),rz(tilt*(1-d)+hug*.16+m.sleepSide*.10*d+pat*.17*sin(t*6.4)+m.dizzy*.29*sin(t*9)-.15*wave+.07*hello)))
     const headCenter=[
       (m.pawL-m.pawR)*6+typing*beat*2+waiting*sin(t*2.76)*4+turn*20+running*sin(s)*2.6,
       mix(123-torso*10,40,chin)+bob*(1.63-.86*chin)+rise*.70-crouch*.83-squish-hit*5-wake*28-pat*(2+4*sin(t*7))-fish*(5+4*sin(t*13))-toy*11-belly*60-tuck*14-push*11-typing*(3+4*beat*beat)+waiting*(3+2*sin(t*3)),
       fore+5+torso*7+typing*6+belly*33+tuck*17+chin*10+wake*6+fish*4+hit*9+bound*5
     ]
+    headCenter[1]+=gulp*2.4-4*cup+wave*2
     const headScale=capy?[50,44,46]:animal===0?[48+chin*2,44-chin*4-hit*2,43]:[54+chin*2,45-chin*3,46]
     if(lamb){headScale[0]-=1;headScale[1]+=1}
     if(british){headScale[0]+=4;headScale[1]+=2}
@@ -296,13 +305,28 @@ const Rig = (() => {
     }else if(lamb){
       // Soft pendant ears pivot at their roots. Inner velvet follows the same joint.
       for(const side of [-1,1]){
-        const swing=.66+.22*running*sin(s-.64)+.23*ears[side>0?1:0]+.2*leap+.58*curled
+        const swing=(animalId==='latte'?.47:animalId==='peach'?.89:.66)+.22*running*sin(s-.64)+.23*ears[side>0?1:0]+.2*leap+.58*curled+.12*hello*side
         const rot=mul(rz(side*swing),rx(-.07+.14*running*cos(s)))
         const ear=plus([side*42,9,2],mv(rot,[0,-23,0]))
         onHead(34,ear,[15,36,14],rot)
         onHead(35,plus(ear,mv(rot,[0,-8,10])),[10,22,5],rot)
       }
       const bobble=bound*sin(s-.7)*1.6+leap*1.7
+      if(animalId==='latte'){
+        for(const side of [-1,1]){
+          const horn=[side*47,32,13]
+          onHead(41,horn,[17,17,16],ry(.46*side))
+          onHead(42,plus(horn,[side*4,0,13]),[10,10,6])
+          onHead(41,plus(horn,[side*5,-2,18]),[6,6,4])
+        }
+      }else if(animalId==='peach'){
+        const flower=[40,28+bobble,33]
+        for(let i=0;i<5;i++){
+          const rot=rz(tau*i/5+.16)
+          onHead(40,plus(flower,mv(rot,[0,9,0])),[6.5,8,5],rot)
+        }
+        onHead(31,plus(flower,[0,0,4]),[6,6,5])
+      }
       for(let i=-3;i<=3;i++){
         const x=i*12,y=22-i*i*1.96+bobble
         onHead(33,[x,y,40-i*i*1.32],[10,8+2*cos(i*3),8])
@@ -332,7 +356,7 @@ const Rig = (() => {
     const offset=mv(camera,mv(rotation,center).map((n,i)=>center[i]-n))
     const pivot=portrait?mv(view,headCenter).map(a=>-a):plus([0,-94+lift,0],offset)
     if(portrait)pivot[1]-=hood===1?24:hood?9:(lamb?7:!dog&&!panda&&!capy?17:0)
-    const pose={animal,hood,coat,view,pivot,parts,face:[closed*(1-.97*hug),happy,mouth*(1-hug),0],ears,gaze:[look*.64,-high*.64],
+    const pose={animal,hood,coat,view,pivot,parts,face:[max(closed*(1-.97*hug),smooth(gulp,.52,.85)),max(happy,wave*.7),mouth*(1-hug),0],ears,gaze:[look*.64,-high*.64-.38*cup],
       head:plus(mv(view,headCenter),pivot),lift,contacts:[]}
     if(portrait)return pose
 
@@ -469,6 +493,8 @@ const Rig = (() => {
           foot=blend(foot,[side*26,57,80],hug)
         }
       }
+      if(front&&side===-1&&wave>0)foot=blend(foot,[-64+hello*14,115+5*cos(hello*2.6),76],wave)
+      if(front&&cup>0)foot=blend(foot,[side*22,50+34*sip+2*gulp,85+9*sip],cup)
       const radius=dog||panda?14:12.5
       const shade=-side*view[2]*running+(front?.82*typing+.65*waiting:0)
       if(!(front&&push>.2)&&running>.01&&!tap&&leap<.01&&topple<.01){
@@ -537,6 +563,17 @@ const Rig = (() => {
         blob(9,[foot[0],foot[1]-2,foot[2]+radius],[5*weight,4.6*weight,2.2*weight])
         for(const i of [-1,0,1])blob(9,[foot[0]+i*5.5,foot[1]+5-abs(i),foot[2]+radius-1],[1.95*weight,2.35*weight,1.9*weight])
       }
+    }
+    if(cup>.012){
+      // Rotate the mug about its rim as the paws lift it towards the muzzle.
+      const rot=rx(.13-.47*sip-.09*gulp)
+      const rim=[0,64+40*sip+2*gulp,83]
+      const mug=(kind,xyz,size)=>blob(kind,plus(rim,mv(rot,xyz.map(v=>v*cup))),size.map(v=>v*cup),rot)
+      mug(43,[0,-14,0],[19,17,17])
+      mug(40,[0,0,0],[20,3,18])
+      mug(44,[0,1.2,0],[17,2.1,15])
+      mug(40,[0,-15,16],[5.5,5.5,2])
+      for(const side of [-1,1])mug(40,[side*5,-10,15],[2.5,2.5,2])
     }
     if(typing>.01){
       // Rounded keycaps and a sloped case rotate with the character in the

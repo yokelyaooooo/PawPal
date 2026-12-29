@@ -43,9 +43,10 @@ const fs=require('node:fs')
           }
         }
       }
-      return {margins,problems,active:Model.active(),sheet:sheet.toDataURL()}
+      const count=Object.keys(Paw.species).length*Object.keys(Expressions.list).reduce((n,k)=>n+Expressions.cycle(k).length,0)
+      return {count,margins,problems,active:Model.active(),sheet:sheet.toDataURL()}
     })
-    console.log('Margins across 5940 animation frames',result.margins)
+    console.log('Margins across '+result.count+' animation frames',result.margins)
     fs.writeFileSync('docs/emotes.png',Buffer.from(result.sheet.split(',')[1],'base64'))
     assert.ok(result.active)
     assert.deepEqual(result.problems,[])

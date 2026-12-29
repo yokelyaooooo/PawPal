@@ -23,11 +23,11 @@ function button(container,title,props) {
   $(container).append(el)
   return el
 }
-function thumbnail(el,w,fn){
+function thumbnail(el,w,fn,h=w){
   const node=document.createElement('canvas')
   node.setAttribute('aria-hidden',true)
   el.append(node)
-  node.width=node.height=w*3
+  node.width=w*3;node.height=h*3
   const c=node.getContext('2d')
   c.scale(3,3)
   fn(c)
@@ -156,7 +156,7 @@ function renderWardrobe(s,changed){
 }
 function setupBox(){
   const box=$('#box')
-  const blocked=()=>!settings.enabled?'请先开启桌面跟随，即可放出玩具':settings.quiet&&status?.state==='running'?'伙伴正在安静陪伴，专注结束后再玩吧':''
+  const blocked=()=>!settings.enabled?'请先开启桌面跟随，即可放出玩具':settings.quiet&&status?.state==='running'&&status.kind==='focus'?'伙伴正在安静陪伴，专注结束后再玩吧':''
   function attach(el,kind,click){
     let origin,drag=false
     el.onpointerdown=e=>{
@@ -209,7 +209,7 @@ function setupBox(){
   $('#openBox').onclick=()=>{
     $('#toyHelp').textContent=blocked()||'拖到桌面再松手，或点一下扔出去。'
     $('#tricks').replaceChildren()
-    for(const [name,phase] of [['roll',.49],['tumble',.58],['push',.54]]){
+    for(const [name,phase] of [['roll',.49],['tumble',.58],['push',.54],['wave',.43],['sip',.56]]){
       const el=button('#tricks',Paw.acts[name],{trick:name})
       thumbnail(el,66,c=>{
         const anim=new Rig.Animator(),steps=Math.ceil(phase*Paw.duration[name]/16.66)
@@ -234,7 +234,7 @@ function setup(){
   $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
   for(const [id,[name,type]] of Object.entries(Paw.species)) {
     const el=button('#pets',name,{pet:id})
-    thumbnail(el,80,()=>{})
+    thumbnail(el,Paw.sheep.includes(id)?108:80,()=>{},80)
     el.insertAdjacentHTML('beforeend','<span></span><small>'+type+'</small><i>'+icon('check',13)+'</i>')
     el.onclick=()=>{if(id===settings.pet)stage.action('love');else set({pet:id})}
   }
@@ -298,7 +298,7 @@ function setup(){
   $$('.cancel').forEach(b=>b.onclick=()=>b.closest('dialog').close())
   setupPostcards()
   const clip=$('#clip')
-  for(const key of ['run','walk','sit','left','right','both','yarn','sleep','wake','jump','spin','roll','tumble','push','dizzy','busy','typing','pat','love','fish','meow']){
+  for(const key of ['run','walk','sit','left','right','both','yarn','sleep','wake','jump','spin','roll','tumble','push','dizzy','busy','typing','wave','sip','pat','love','fish','meow']){
     clip.add(new Option(Paw.acts[key],key))
   }
   const playStatus=()=>{
@@ -350,14 +350,21 @@ function setup(){
     showTime({state:'idle'})
   }
   $('#timerButton').onclick=()=>{
-    if(!$('#custom').reportValidity())return
+    if(!$('#custom').disabled&&!$('#custom').reportValidity())return
     api.timer(({running:'pause',paused:'resume'})[status.state]||'start',minutes)
   }
   $('#timerReset').onclick=()=>api.timer('reset')
+  $('#breakButton').onclick=()=>api.timer('break',5)
+  $('#water').onchange=e=>{
+    const water=Number(e.target.value)
+    set({water})
+    if(water&&!stage.director)stage.action('sip')
+    toast(water?'每 '+water+' 分钟提醒喝水，专注时暂缓':'已关闭喝水提醒')
+  }
 }
 function render(s){
   const changed=!$('#toys canvas')||settings.pet!==s.pet
-  const redraw=changed||settings.outfits[s.pet].hood!==s.outfits[s.pet].hood
+  const redraw=changed||settings.outfits[s.pet].hood!==s.outfits[s.pet].hood||settings.outfits[s.pet].coat!==s.outfits[s.pet].coat
   settings=s
   stage.configure(s)
   document.body.classList.toggle('moon',s.scene===2)
@@ -369,6 +376,7 @@ function render(s){
   $('#hintText').textContent=s.enabled?'把鼠标移出窗口，我会跟着你':'桌面跟随已暂停'
   $('#name').textContent=s.names[s.pet]
   $('#name').title=s.names[s.pet]
+  $('#water').value=String(s.water)
   $('#audio').innerHTML=icon(s.sound?'sound':'mute')
   $('#audio').title=s.sound?'关闭音效':'开启音效'
   $('#audio').setAttribute('aria-pressed',s.sound)
@@ -380,11 +388,13 @@ function render(s){
     el.setAttribute('aria-pressed',s[key]===id)
     if(key==='pet'){
       const portrait=el.querySelector('canvas')
-      if(portrait.dataset.worn!==s.outfits[id].hood){
-        portrait.dataset.worn=s.outfits[id].hood
+      const worn=s.outfits[id].hood+'/'+s.outfits[id].coat
+      if(portrait.dataset.worn!==worn){
+        portrait.dataset.worn=worn
         const c=portrait.getContext('2d')
-        c.clearRect(0,0,80,80)
-        Art.draw(c,id,40,42,73,{outfit:s.outfits[id]},true)
+        const width=portrait.width/3
+        c.clearRect(0,0,width,80)
+        Art.draw(c,id,width/2,42,73,{outfit:s.outfits[id]},true)
       }
       el.querySelector('span').textContent=s.names[id]
       el.title=s.names[id]+' · '+Paw.species[id][1]
@@ -404,20 +414,29 @@ function render(s){
   })
 }
 function showTime(t){
+  const previous=status
   status=t
-  if(t.total)minutes=t.total
+  const resting=t.kind==='break'
   const active=['running','paused'].includes(t.state)
+  if(t.today)$('#today').textContent='今日 '+t.today.sessions+' 轮 · '+t.today.minutes+' 分钟'
+  if(t.focusMinutes&&(!previous.focusMinutes||previous.state!=='idle'||active)){
+    minutes=t.focusMinutes
+    $('#custom').value=[15,25,45].includes(minutes)?'':String(minutes)
+  }
+  $('#breakButton').hidden=active
+  $('#focus').classList.toggle('resting',resting&&active)
+  $('#timerReset').disabled=t.state==='idle'
   const seconds=t.state==='idle'?minutes*60:Math.ceil(t.left/1000)
   $('#time').textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
-  $('#clockState').textContent={idle:'准备专注',running:'专注中',paused:'已暂停',done:'休息一下吧'}[t.state]
-  $('#dial').style.setProperty('--progress',(t.state==='idle'?1:seconds/(minutes*60))*100+'%')
+  $('#clockState').textContent={idle:'准备专注',running:resting?'休息中':'专注中',paused:resting?'休息已暂停':'已暂停',done:resting?'休息结束':'专注完成'}[t.state]
+  $('#dial').style.setProperty('--progress',(t.state==='idle'?1:Math.min(1,seconds/(t.total*60)))*100+'%')
   const timerButton=$('#timerButton')
-  if(timerButton.dataset.state!==t.state){
+  if(timerButton.dataset.state!==t.state||timerButton.dataset.kind!==t.kind){
     timerButton.dataset.state=t.state
-    timerButton.innerHTML=icon(t.state==='running'?'pause':'play',17)+({idle:'开始专注',running:'暂停',paused:'继续',done:'再来一次'})[t.state]
+    timerButton.dataset.kind=t.kind||''
+    timerButton.innerHTML=icon(t.state==='running'?'pause':'play',17)+({idle:'开始专注',running:'暂停',paused:'继续',done:resting?'开始专注':'再来一次'})[t.state]
   }
   const custom=$('#custom')
-  if(t.total)custom.value=[15,25,45].includes(minutes)?'':String(minutes)
   $$('#minutes button').forEach(b=>{
     b.disabled=active;b.setAttribute('aria-pressed',!custom.value&&Number(b.dataset.m)===minutes)
   })

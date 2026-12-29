@@ -157,6 +157,53 @@ test('timer finishes just once even after suspend and excludes paused time',()=>
   t.update('reset',302000);assert.equal(t.state,'idle')
   t.update('start',302001,-1);assert.equal(t.state,'idle')
 })
+test('breaks stay interactive, preserve the selected focus time and never replace a live round',()=>{
+  const t=new Timer()
+  t.update('start',100,45)
+  t.update('break',200,5)
+  assert.equal(t.focusing,true)
+  assert.equal(t.total,45)
+  assert.equal(t.update(null,2700100),true)
+  t.update('break',2700101,5)
+  assert.equal(t.focusing,false)
+  t.update('pause',2701101)
+  t.update('start',2711101,25)
+  assert.equal(t.kind,'break')
+  assert.equal(t.left,299000)
+  t.update('resume',2800000)
+  assert.equal(t.update(null,3099000),true)
+  assert.equal(t.update(null,3099001),false)
+})
+test('focus totals use local midnight and reminders never replay missed intervals',()=>{
+  const {focusToday,WaterReminder}=require('../src/core.js')
+  const end=new Date(2026,0,13,23,59).getTime()
+  const today=focusToday(focusToday(null,end,25),end,15)
+  assert.deepEqual(clean({today}).today,{date:'2026-01-13',sessions:2,minutes:40})
+  assert.equal(focusToday(today,end+60000).sessions,0)
+  assert.equal(clean({water:2,focusMinutes:999}).water,0)
+  assert.equal(clean({water:2,focusMinutes:999}).focusMinutes,25)
+  const w=new WaterReminder()
+  w.reset(0,30)
+  assert.equal(w.check(1799999,30,false),false)
+  assert.equal(w.check(1800000,30,true),false)
+  assert.equal(w.check(6400000,30,false),true)
+  assert.equal(w.check(6400001,30,false),false)
+  w.reset(6400001,0)
+  assert.equal(w.check(9999999,0,false),false)
+})
+test('all sheep conceal head ornaments under hats and put the mug down at the end',()=>{
+  const {sheep}=require('../src/core.js')
+  for(const id of sheep){
+    const anim=new Animator()
+    const sample=(name,phase,hood)=>anatomy(id,anim.frame({name,phase,t:phase*3},1/60,0,0,0),{hood}).parts
+    assert.equal(sample('sit',0,'bear').some(p=>[34,35,41,42].includes(p.kind)),false)
+    assert.equal(sample('sip',.52).filter(p=>p.kind===43).length,1)
+    assert.equal(sample('sip',1).some(p=>p.kind===43),false)
+    const paw=u=>sample('wave',u).filter(p=>p.kind===3).at(-2).knots.slice(-4)
+    assert.ok(paw(.45)[1]>100)
+    assert.ok(Math.abs(paw(.3)[0]-paw(.46)[0])>18)
+  }
+})
 test('pointer settings migrate, unknown toys and colors are rejected',()=>{
   assert.equal(clean({pet:'coal'}).pointer,'dot')
   const a=clean({pointer:'fish',color:'sky',pointerSize:42,impact:false})
@@ -195,7 +242,7 @@ test('chest settles before chin, tail wraps before sleep and eyes reopen first',
 test('wardrobes are empty by default, independent, backward compatible and validated per slot',()=>{
   const old=clean({pet:'coal',names:{coal:'豆豆'},speed:3,bindings:{right:'love'}})
   assert.equal(old.names.coal,'豆豆');assert.equal(old.speed,3);assert.equal(old.bindings.right,'love')
-  assert.equal(Object.keys(old.outfits).length,11)
+  assert.equal(Object.keys(old.outfits).length,13)
   for(const outfit of Object.values(old.outfits))assert.deepEqual(outfit,{hood:'none',coat:'none'})
   old.outfits.coal.hood='bunny'
   old.outfits.silver.coat='garden'
@@ -216,12 +263,12 @@ test('all companions have one picker slot and lamb ears fold under hats',()=>{
   assert.equal(ears('bunny').length,0)
   assert.equal(clean({pet:'lamb'}).names.lamb,'棉花糖')
 })
-test('all 462 pet and clothing combinations preserve the head and paw anchors across actions',()=>{
+test('all 546 pet and clothing combinations preserve the head and paw anchors across actions',()=>{
   const {species,hoods,coats}=require('../src/core.js')
   let count=0
   for(const id of Object.keys(species)){
     const anim=new Animator()
-    const scenes=['sit','run','left','right','both','spin','roll','push','tumble','sleep','wake','jump','love','pat','fish','dizzy','busy','typing','walk','yarn','meow']
+    const scenes=Object.keys(require('../src/core.js').duration)
     const sample=scenes.map(name=>{
       let state
       for(let i=0;i<60;i++)state=anim.frame({name,phase:.36,t:i/60,target:{x:-89,y:96,side:-1}},1/60,0,0,0)
@@ -244,7 +291,7 @@ test('all 462 pet and clothing combinations preserve the head and paw anchors ac
       }
     }
   }
-  assert.equal(count,462)
+  assert.equal(count,546)
 })
 test('hind paws alternate support and travel continuously through every gait',()=>{
   for(const short of [-.17,0,.3,.86,1])for(const fast of [0,.25,.5,.75,1]){
