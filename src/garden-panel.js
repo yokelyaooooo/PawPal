@@ -69,7 +69,7 @@ const GardenPanel=(()=>{
     document.addEventListener('visibilitychange',preview)
     reduced.onchange=preview
     $('#saveGarden').onclick=()=>api.garden('save')
-    $('#album').onclick=()=>api.garden('open')
+    setupGardenAlbum(preview)
     api.on('gardenInfo',data=>{info=data;status()})
     api.garden?.('info').then(data=>{if(data){info=data;status()}})
     api.on('gardenCard',async({id,data})=>{
@@ -124,6 +124,7 @@ const GardenPanel=(()=>{
   }
   function preview(){
     cancelAnimationFrame(timer)
+    if($('#gardenAlbum').open)return
     const canvas=$('#gardenPreview')
     if($('#garden').hidden||document.hidden){
       background=null
@@ -145,7 +146,7 @@ const GardenPanel=(()=>{
   }
   function paint(now,force=false){
     cancelAnimationFrame(timer)
-    if(!background||$('#garden').hidden||document.hidden)return
+    if(!background||$('#garden').hidden||document.hidden||$('#gardenAlbum').open)return
     const g=settings.garden,calm=reduced.matches
     if(!force&&now-previous<(g.eco?48:30)){timer=requestAnimationFrame(paint);return}
     const c=$('#gardenPreview').getContext('2d')

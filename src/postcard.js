@@ -209,7 +209,10 @@ function setupPostcards(){
   document.addEventListener('keydown',e=>{
     if(e.code!=='KeyS'||!(api.platform==='darwin'?e.metaKey:e.ctrlKey)||e.altKey||e.shiftKey||$('dialog[open]'))return
     e.preventDefault()
-    if(!e.repeat)$('#snap').click()
+    if(e.repeat)return
+    if($('#garden').hidden)$('#snap').click()
+    else if($('#saveGarden').disabled)toast('今天还没有种植记录')
+    else $('#saveGarden').click()
   })
   function release(){
     stage.frozen=false

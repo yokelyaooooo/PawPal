@@ -286,9 +286,20 @@ function setup(){
     if(k==='enabled')toast(settings.enabled?'已开启 · 鼠标移出窗口即可看到桌宠':'已暂停桌面跟随，仍可在这里互动')
   })
   $('#settings').onclick=()=>{
+    if($('dialog[open]'))return
     $('#engine').textContent='PawPal '+version+' · '+(Model.active()?'WebGL 3D':'2D 兼容模式')
     $('#prefs').showModal()
   }
+  api.on('preferences',()=>$('#settings').click())
+  const shortcut=api.platform==='darwin'?'⌘':'Ctrl +'
+  $('#settings').title='偏好设置 · '+shortcut+' ,'
+  const tabs=$$('[data-tab]')
+  tabs.forEach((tab,i)=>tab.title=tab.textContent.trim()+' · '+shortcut+' '+(i+1))
+  document.addEventListener('keydown',e=>{
+    if(!(api.platform==='darwin'?e.metaKey:e.ctrlKey)||e.shiftKey||e.altKey||e.repeat||$('dialog[open]'))return
+    const control=e.code==='Comma'?$('#settings'):/^Digit[1-5]$/.test(e.code)?tabs[Number(e.key)-1]:null
+    if(control){e.preventDefault();if(control.getAttribute('aria-pressed')!=='true')control.click()}
+  })
   $('#rename').onclick=()=>{
     $('#edit input').value=settings.names[settings.pet]
     $('#edit').showModal();$('#edit input').select()

@@ -7,6 +7,17 @@ const g=Paw.gardenSettings({enabled:true,mode:'same',flower:'ivy'})
 const screen={id:0,bounds:{x:-960,y:20,width:960,height:720}}
 const a={x:-920,y:230,width:350,height:310,id:'a'}
 const b={...a,id:'b',x:-500}
+test('gallery lists only daily PNG files and rejects paths, directories and bad data',async t=>{
+  const album=require('../electron/album.cjs')
+  const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os')
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pawpal-album-'))
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}))
+  await fs.mkdir(path.join(dir,'2026-04-03.png'))
+  await Promise.all(['2026-04-02.png','2026-04-01.png','notes.png','2026-04-05.png.tmp'].map(name=>fs.writeFile(path.join(dir,name),'invalid')))
+  assert.deepEqual(await album.dates(dir),['2026-04-02','2026-04-01'])
+  assert.deepEqual(await album.dates(path.join(dir,'no-album')),[])
+  for(const key of [null,{},'../2026-04-01','2026-04-01','2026-04-03'])assert.equal(await album.read(dir,key),null)
+})
 const windowPlant=w=>({...w,plant:g.flower})
 test('garden validates the selection and migrates old rules without storing names',()=>{
   assert.equal(Paw.clean().garden.enabled,false)

@@ -58,3 +58,23 @@ main:has(#garden:not([hidden]))>.left{visibility:hidden;grid-area:1/1}
 }
 @media(max-width:920px){nav button svg{width:17px}nav{left:49%}}
 @media(prefers-reduced-motion:reduce){#plantPicker button:hover canvas{transform:none}}
+#gardenAlbum{width:min(730px,calc(var(--view-height,100vh) * 1.52 - 284px));max-width:95%;padding:16px 22px 20px}
+#albumTitle svg{color:#57916b}
+#albumFrame{border-radius:17px;overflow:hidden;margin:14px 0;background:#fffaf0;aspect-ratio:1.6;box-shadow:0 0 0 1px var(--line)}
+#albumImage{display:block;width:100%;height:100%}
+#albumEmpty{height:100%;display:grid;place-items:center;align-content:center;gap:6px;color:#375b46;background:radial-gradient(circle at 50% 34%,#fff8db,transparent 60%),linear-gradient(#fffdf5,#eff6e8)}
+#albumEmpty canvas{width:160px;height:98px}
+#albumEmpty strong{font-size:20px}
+#albumEmpty p{font-size:14px;color:#657262;text-align:center}
+.albumDates{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 16px}
+#albumDate{background:var(--well,#f5f5f0);border-radius:12px;padding:6px 13px;font:800 16px Nunito,sans-serif}
+.albumDates button{background:var(--well,#f5f5f0)}
+#albumLater svg{transform:rotate(180deg)}
+.albumActions{gap:8px}
+.albumActions :is(.primary,.soft){padding:10px 15px;font-size:14px;min-width:0}
+.albumActions svg{width:17px;height:17px}
+#albumNote{flex:1;font-size:13px;text-align:center;color:var(--dim)}
+@media(max-height:645px){
+  #gardenAlbum{padding:12px 18px 16px}
+  #albumFrame,.albumDates{margin-block:8px}
+}

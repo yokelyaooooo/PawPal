@@ -5,6 +5,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const readline=require('node:readline')
 const {Garden,day,fresh,visit}=require('./growth.cjs')
+const album=require('./album.cjs')
 
 module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisit,petVisible=()=>false}){
   const root=path.resolve(__dirname,'..'),mac=process.platform==='darwin'
@@ -54,7 +55,7 @@ module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisi
     try{
       if(!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>10*1024*1024)throw Error()
       const buf=Buffer.from(bytes)
-      if(buf.readBigUInt64BE(0)!==0x89504e470d0a1a0an||buf.readUInt32BE(16)!==1600||buf.readUInt32BE(20)!==1000)throw Error()
+      if(!album.validCard(buf))throw Error()
       await fs.promises.mkdir(folder,{recursive:true})
       const name=path.join(folder,task.date+'.png')
       await fs.promises.writeFile(name+'.tmp',buf)
@@ -69,13 +70,16 @@ module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisi
       if(task.manual)job=null
     }
   })
-  ipcMain.handle('garden',async(e,cmd)=>{
+  ipcMain.handle('garden',async(e,cmd,date)=>{
     if(e.sender!==panel.webContents)return
+    if(cmd==='dates')return album.dates(folder)
+    if(cmd==='read')return album.read(folder,date)
     if(cmd==='open'){
       try{
         await fs.promises.mkdir(folder,{recursive:true})
         if(!test&&await shell.openPath(folder))throw Error()
-      }catch{report('无法打开花园相册')}
+        return true
+      }catch{return false}
     }else if(cmd==='save'){
       if(!request(journal.today,true))report(job?'正在绘制明信片':'今天还没有植物，先开启花园吧')
     }else if(cmd==='shuffle'&&settings().garden.mode==='random'){

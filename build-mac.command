@@ -13,5 +13,5 @@ fi
 npm ci --no-audit --no-fund --registry=https://registry.npmjs.org
 npm test
 npm run dist:mac
-for image in release/*.dmg; do hdiutil verify "$image"; done
+bash tests/mac-package.sh
 open release

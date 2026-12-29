@@ -1,5 +1,6 @@
 'use strict'
 const icons={
+  folder:'<path d="M2 8V6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Zm0 2h20"/>',
   sprout:'<path d="M12 21v-6C12 6 5 6 2 6q0 10 10 9m0-2Q12 3 22 3q0 10-10 10M6 21h12"/>',
   letter:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>',
   box:'<circle cx="8" cy="7" r="4" fill="#ff9a9b"/><path d="M14 9l3-7 5 7" fill="#7bdcc8"/><path d="M3 9h18l-1 11H4Z" fill="#ffd76b"/><path d="M2 9h20v3H2Zm8 6h4" fill="#ffeaa2"/>',

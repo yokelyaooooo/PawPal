@@ -26,6 +26,9 @@ portable:
   artifactName: PawPal-Portable-${version}-${arch}.${ext}
 mac:
   target: dmg
+  extendInfo:
+    CFBundleName: PawPal
+    CFBundleDisplayName: PawPal
   category: public.app-category.entertainment
   icon: assets/icon.png
   hardenedRuntime: true
@@ -35,7 +38,7 @@ mac:
   binaries:
     - Contents/Resources/PawInput
 dmg:
-  title: PawPal ${version} ${arch}
+  title: PawPal
   background: build/dmg.png
   iconSize: 92
   iconTextSize: 13

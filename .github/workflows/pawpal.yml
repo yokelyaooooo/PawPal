@@ -53,36 +53,7 @@ jobs:
       - name: Mount and check both disk images
         if: runner.os == 'macOS'
         shell: bash
-        run: |
-          set -euo pipefail
-          for arch in arm64 x64; do
-            image="release/PawPal-$VERSION-mac-$arch.dmg"
-            hdiutil verify "$image"
-            vol=$(mktemp -d)
-            hdiutil attach -readonly -nobrowse -mountpoint "$vol" "$image"
-            trap 'hdiutil detach "$vol"' EXIT
-            test -x "$vol/PawPal.app/Contents/Resources/PawInput"
-            test -L "$vol/Applications"
-            test -s "$vol/.DS_Store"
-            # dmgbuild embeds the two PNG scales as a single hidden TIFF.
-            test -s "$vol/.background.tiff"
-            xcrun swift - "$vol/.background.tiff" <<'SWIFT'
-          import Foundation
-          import ImageIO
-          let url = URL(fileURLWithPath: CommandLine.arguments.last!)
-          let source = CGImageSourceCreateWithURL(url as CFURL, nil)!
-          let sizes = (0..<CGImageSourceGetCount(source)).map { i -> String in
-              let frame = CGImageSourceCreateImageAtIndex(source, i, nil)!
-              return "\(frame.width)x\(frame.height)"
-          }
-          precondition(Set(sizes) == ["700x492", "1400x984"], "Unexpected artwork sizes: \(sizes)")
-          SWIFT
-            lipo "$vol/PawPal.app/Contents/MacOS/PawPal" -verify_arch "${arch/x64/x86_64}"
-            lipo "$vol/PawPal.app/Contents/Resources/PawInput" -verify_arch arm64 x86_64
-            codesign --verify --deep --strict "$vol/PawPal.app"
-            hdiutil detach "$vol"
-            trap - EXIT
-          done
+        run: bash tests/mac-package.sh
       - name: Check Windows payloads and desktop interaction
         if: runner.os == 'Windows'
         shell: bash

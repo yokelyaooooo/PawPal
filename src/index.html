@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="garden.css">
 <script defer src="flora.js"></script><script defer src="garden-panel.js"></script>
+<script defer src="album.js"></script>
 <script defer src="core.js"></script><script defer src="pet.js"></script><script defer src="play.js"></script>
 <script defer src="model.js"></script><script defer src="rig.js"></script><script defer src="character.js"></script>
 <script defer src="icons.js"></script><script defer src="coast.js"></script><script defer src="landscape.js"></script>
@@ -149,7 +150,7 @@
           <div class="gardenInline">每日自动生成<button class="switch" role="switch" data-garden="daily" aria-label="每日自动生成"></button></div></div>
         <p id="gardenStats" aria-live="polite"></p>
         <div class="row"><button class="primary" id="saveGarden"><i data-icon="save"></i>保存今日</button>
-          <button class="soft" id="album">打开相册</button></div>
+          <button class="soft" id="album" aria-haspopup="dialog">打开相册</button></div>
       </section>
     </div>
     <section class="panel gardenControls">
@@ -172,6 +173,30 @@
     </section>
   </section>
 </main>
+<dialog id="gardenAlbum" aria-labelledby="albumTitle">
+  <div class="row">
+    <h2 id="albumTitle"><i data-icon="letter"></i>花园相册</h2>
+    <button class="round cancel" aria-label="关闭相册" data-icon="close" autofocus></button>
+  </div>
+  <div id="albumFrame">
+    <canvas width="1" height="1" id="albumImage" aria-label="花园明信片" hidden></canvas>
+    <div id="albumEmpty" role="status">
+      <canvas width="320" height="196" aria-hidden="true"></canvas>
+      <strong></strong><p></p>
+    </div>
+  </div>
+  <div class="albumDates" hidden>
+    <button id="albumEarlier" class="round" data-icon="back" aria-label="更早一天" title="上一张 · ←"></button>
+    <select id="albumDate" aria-label="选择明信片日期"></select>
+    <button id="albumLater" class="round" data-icon="back" aria-label="更晚一天" title="下一张 · →"></button>
+  </div>
+  <div class="row albumActions">
+    <button id="albumFolder" class="soft"><i data-icon="folder"></i>打开文件夹</button>
+    <span id="albumNote" role="status"></span>
+    <button id="albumCopy" class="soft"><i data-icon="copy"></i>复制</button>
+    <button id="albumSave" class="primary"><i data-icon="save"></i>另存为</button>
+  </div>
+</dialog>
 <dialog id="box" aria-labelledby="boxTitle">
   <div class="row"><h2 id="boxTitle"><i data-icon="box"></i>桌面玩具盒</h2><button class="round cancel" data-icon="close" aria-label="关闭"></button></div>
   <p id="toyHelp">拖到桌面再松手，或点一下扔出去。</p>

@@ -1,9 +1,9 @@
 const {contextBridge,ipcRenderer}=require('electron')
-const allowed=new Set(['play','toy','settings','point','reset','event','action','quiet','health','timer','message','gardenFrame','gardenVisit','gardenInfo','gardenCard'])
+const allowed=new Set(['play','toy','settings','point','reset','event','action','quiet','health','timer','message','preferences','gardenFrame','gardenVisit','gardenInfo','gardenCard'])
 contextBridge.exposeInMainWorld('paw',{
   platform:process.platform,
   init:()=>ipcRenderer.invoke('init'),
-  garden:cmd=>ipcRenderer.invoke('garden',cmd),
+  garden:(cmd,date)=>ipcRenderer.invoke('garden',cmd,date),
   gardenCard:(id,bytes)=>ipcRenderer.invoke('gardenCard',id,bytes),
   picture:(kind,bytes)=>ipcRenderer.invoke('picture',kind,bytes),
   on:(channel,fn)=>{if(allowed.has(channel))ipcRenderer.on(channel,(_,value)=>fn(value))},

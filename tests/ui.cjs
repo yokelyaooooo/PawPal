@@ -164,6 +164,12 @@ async function run(){
   if(!dist)assert.equal(spawnSync(process.execPath,['scripts/run.cjs','helper'],{stdio:'inherit',cwd:root}).status,0)
   await launch()
   console.log('Helper, transparent overlay and panel ready')
+  if(!mac){
+    await main.keyboard.press('Control+,')
+    await main.waitForSelector('#prefs[open]')
+    await main.keyboard.press('Escape')
+    await main.waitForSelector('#prefs[open]',{state:'hidden'})
+  }
   // Frozen dialogs in an invisible window can stop Chromium's CDP frame
   // delivery. Render the documentation for these views in tests/preview.cjs.
   await snap('home')

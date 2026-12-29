@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..'), mac=process.platform==='darwin'
 const icon=path.join(root,'assets/icon.png')
 const prefsFile=()=>path.join(app.getPath('userData'),'preferences.json')
 let garden,panel,overlay,tray,toys,settings,child,saveJob,shortcut,helperReady=false,quitting=false
-let loading=false,active=false,ready=false,displayKey='',last,locked=false,watchId,lastMove=0
+let loading=false,active=false,ready=false,displayBounds,last,locked=false,watchId,lastMove=0
 let retryJob,retries=0,stableJob
 const retryDelays=[750,2000,5000]
 const timer=new Paw.Timer(), water=new Paw.WaterReminder()
@@ -180,24 +180,23 @@ function samplePointer(){
   let delay=120
   if(settings.enabled&&!locked&&ready&&!test){
     const pos=toys.target()||screen.getCursorScreenPoint()
-    const b=panel.getBounds()
-    const overPanel=!pos.play&&panel.isVisible()&&!panel.isMinimized()&&panel.isFocused()&&
-      pos.x>=b.x&&pos.x<b.x+b.width&&pos.y>=b.y&&pos.y<b.y+b.height
+    const b=!pos.play&&panel.isFocused()&&panel.isVisible()&&!panel.isMinimized()?panel.getBounds():null
+    const overPanel=b&&pos.x>=b.x&&pos.x<b.x+b.width&&pos.y>=b.y&&pos.y<b.y+b.height
     if(overPanel) {hidePet();delay=55}
     else {
       const now=Date.now()
       if(!last||pos.x!==last.x||pos.y!==last.y||pos.token!==last.token){
-        const display=screen.getDisplayNearestPoint(pos)
-        const bounds={...display.bounds}
-        // Leave one pixel uncovered so Windows won't classify this as a fullscreen app.
-        bounds.height--
-        const id=JSON.stringify([bounds,display.scaleFactor])
-        const switched=id!==displayKey
+        // Display metrics events invalidate this rectangle. Same-display motion
+        // needs no monitor enumeration or JSON allocation on the hot path.
+        let bounds=displayBounds
+        const switched=!bounds||pos.x<bounds.x||pos.y<bounds.y||
+          pos.x>=bounds.x+bounds.width||pos.y>=bounds.y+bounds.height
         if(switched){
+          bounds=displayBounds=screen.getDisplayNearestPoint(pos).bounds
           send(overlay,'reset')
-          overlay.setBounds(bounds,false)
+          // Keep Windows from classifying the overlay as a fullscreen app.
+          overlay.setBounds({...bounds,height:bounds.height-1},false)
           overlay.setIgnoreMouseEvents(true)
-          displayKey=id
         }
         send(overlay,'point',{x:pos.x-bounds.x,y:pos.y-bounds.y,play:pos.play,token:pos.token})
         const showing=!active
@@ -283,12 +282,28 @@ function updateClock(){
   }
 }
 function start(){
+  if(mac){
+    app.setName('PawPal')
+    app.setAboutPanelOptions({applicationName:'PawPal',applicationVersion:app.getVersion()})
+  }
   app.setAppUserModelId('com.pawpal.cursor')
   const stored=loadPreferences(prefsFile())
   settings=stored.settings
   dayKey=new Date().toDateString()
   water.reset(Date.now(),settings.water)
-  Menu.setApplicationMenu(mac?Menu.buildFromTemplate([{label:'PawPal',submenu:[{role:'hide'},{role:'quit'}]},{role:'editMenu'}]):null)
+  Menu.setApplicationMenu(mac?Menu.buildFromTemplate([
+    {label:'PawPal',submenu:[
+      {role:'about',label:'关于 PawPal'},
+      {label:'偏好设置…',accelerator:'Command+,',click:()=>{open();send(panel,'preferences')}},
+      {type:'separator'},{role:'hide',label:'隐藏 PawPal'},{role:'quit',label:'退出 PawPal'}
+    ]},
+    {role:'editMenu'},
+    {label:'窗口',submenu:[
+      {label:'打开 PawPal',click:open},
+      {label:'最小化',accelerator:'Command+M',click:()=>panel.minimize()},
+      {label:'关闭面板',accelerator:'Command+W',click:()=>panel.close()}
+    ]}
+  ]):null)
   const webPreferences={preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}
   app.on('web-contents-created',(_,contents)=>{
     contents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -322,7 +337,7 @@ function start(){
     send(overlay,'settings',settings);setQuiet();ready=true;last=null
   })
   overlay.webContents.on('render-process-gone',()=>{ready=false;garden.clear();hidePet();if(!quitting)overlay.reload()})
-  for(const ev of ['display-metrics-changed','display-removed','display-added'])screen.on(ev,()=>{last=null;displayKey='';toys.dismiss();garden.clear()})
+  for(const ev of ['display-metrics-changed','display-removed','display-added'])screen.on(ev,()=>{last=null;displayBounds=null;toys.dismiss();garden.clear()})
   for(const ev of ['lock-screen','suspend'])powerMonitor.on(ev,()=>{locked=true;garden.stop();toys.dismiss();hidePet();stopHelper()})
   for(const ev of ['unlock-screen','resume'])powerMonitor.on(ev,()=>{
     locked=false;setQuiet();water.reset(Date.now(),settings.water);startHelper()
@@ -339,7 +354,7 @@ function start(){
          data.readUInt16LE(8)!==384||data.at(-1)!==0x3b)return 'error'
     }else if(data.readBigUInt64BE(0)!==0x89504e470d0a1a0an||data.readUInt32BE(8)!==13||
        data.toString('ascii',12,16)!=='IHDR'||data.readUInt32BE(16)!==1600||
-       ![1400,1600].includes(data.readUInt32BE(20)))return 'error'
+       ![1000,1400,1600].includes(data.readUInt32BE(20)))return 'error'
     saving=true
     try{
       if(!animated){
