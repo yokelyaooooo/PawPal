@@ -201,6 +201,11 @@ nav button{padding-inline:15px}
 #pets small{font-size:11px;line-height:1.35}
 #wardrobe.page{display:grid;grid-template-rows:auto auto minmax(164px,1fr) minmax(164px,1fr) auto;gap:12px}
 #wearing{margin-top:-7px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.accessories{gap:6px;white-space:nowrap}
+#charm{border:1px solid var(--line);background:var(--bg);font-weight:700;padding:5px 10px;border-radius:16px;font-size:13px;gap:5px}
+#charm[aria-pressed=true]{color:#693d0c;background:#ffebae;border-color:#f5b338}
+#charm[aria-pressed=true] svg{transform:rotate(-12deg)}
+.accessories #undress{padding-inline:5px}
 .rack{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;gap:9px}
 .rack h3{font-size:15px;margin:0}
 .rack small{font-size:12px}

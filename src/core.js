@@ -5,11 +5,11 @@ const Paw = (() => {
     panda: ['团团', '熊猫'], capy: ['卡皮', '水豚'],
     british:['蓝莓','英短蓝猫'], ragdoll:['雪糕','布偶猫'], siamese:['摩卡','暹罗猫'],
     calico:['糯米','三花猫'], silver:['芝麻','美短银虎斑'], lamb:['棉花糖','小绵羊'],
-    latte:['奶盖','冷脸卷角羊'], peach:['桃桃','桃花绵羊']
+    latte:['奶盖','冷脸卷角羊'], peach:['桃桃','桃花绵羊'], tuxedo:['星夜','黑白奶牛猫']
   }
   // Picker layout is independent of the stable material IDs in species.
   const sheep=['lamb','latte','peach']
-  const groups=[['coal','marmalade','border','panda','capy'],['british','ragdoll','siamese','calico','silver'],sheep]
+  const groups=[['coal','marmalade','border','panda','capy'],['british','ragdoll','siamese','calico','silver','tuxedo'],sheep]
   // The order is shared with the shader's numeric material IDs.
   const hoods={none:'无头套',bunny:'软糖兔',frog:'小青蛙',berry:'鲜草莓',bear:'奶茶熊',chick:'蛋黄鸡'}
   const coats={none:'无衣服',sailor:'水手衫',bee:'蜜蜂装',berry:'草莓衫',garden:'田园背带',star:'星星睡衣',lilac:'雾紫裙'}
@@ -55,6 +55,7 @@ const Paw = (() => {
     }
     for (const key of Object.keys(species)) {
       const clothes=obj.outfits?.[key]
+      if(clothes?.charm===true)out.outfits[key].charm=true
       for(const [slot,items] of [['hood',hoods],['coat',coats]]){
         const id=clothes?.[slot]
         if(typeof id==='string'&&Object.hasOwn(items,id))out.outfits[key][slot]=id
@@ -78,7 +79,7 @@ const Paw = (() => {
     reset(){this.samples=[];this.key=null;this.latest=null;this.time=-Infinity}
     add(frame,now){
       const {id,scene,f}=frame
-      const key=[id,scene,f.outfit.hood,f.outfit.coat,frame.ambient].join('/')
+      const key=[id,scene,f.outfit.hood,f.outfit.coat,!!f.outfit.charm,frame.ambient].join('/')
       const a=this.samples
       if(this.key!==key||now<this.time)a.length=0
       this.key=key;this.time=now

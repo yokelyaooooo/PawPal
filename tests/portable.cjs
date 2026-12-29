@@ -22,7 +22,7 @@ delete env.ELECTRON_RUN_AS_NODE
   const ui=pages().find(w=>w.url().endsWith('index.html'))
   try{
     await ui.waitForFunction(()=>document.querySelector('#status')?.textContent==='桌面互动已连接',null,{timeout:6000})
-    assert.equal(await ui.locator('#pets canvas').count(),13)
+    assert.equal(await ui.locator('#pets canvas').count(),14)
     assert.equal(await ui.locator('#hoods button').count(),6)
     assert.equal(await ui.locator('#coats button').count(),7)
     console.log('Portable EXE started, native mouse helper connected.')

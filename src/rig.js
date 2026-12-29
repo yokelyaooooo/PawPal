@@ -200,6 +200,7 @@ const Rig = (() => {
     const hood=max(0,hoods.indexOf(outfit.hood)),coat=max(0,coats.indexOf(outfit.coat))
     const british=animal===5,ragdoll=animal===6,siamese=animal===7
     const dog=animal===2,panda=animal===3,capy=animal===4,lamb=catalog.sheep.includes(animalId)
+    const tux=animalId==='tuxedo',latte=animalId==='latte'
     const {t,yaw,neck,tilt,down:d,gait:g,fast:r,stride:s,stand,wind,leap,roll,spin,
       wake,pat,fish,turn,attack,toy,happy,mouth,closed,portrait,look,high}=m
     const parts=[]
@@ -209,7 +210,9 @@ const Rig = (() => {
     const tube=(kind,a,b,c,end)=>{
       parts.push({kind,tube:true,knots:[...a,...b,...c,...end]})
     }
-    const camera=mul(rx(.226),ry(yaw+spin))
+    // Let the two plush sitters turn their chest partway towards their gaze.
+    const swivel=(tux||latte)?.64*neck*(1-stand)*(1-m.fold)*(1-attack)*(1-m.toy):0
+    const camera=mul(rx(.226),ry(yaw+spin+swivel))
     const rotation=mul(rx(m.tumble),rz(-roll))
     const view=mul(camera,rotation)
     const {push,tuck,kick,typing,waiting,beat,presses}=m
@@ -223,7 +226,7 @@ const Rig = (() => {
     const breathe=mix(sin(t*2.63),sin(t*2.02),fold)
     const running=g*(1-d)*(1-curled)
     const bound=running*r
-    const short=lamb?.69:capy?1:panda?.86:british?.30:dog?-.17:0
+    const short=lamb?.69:tux?.58:capy?1:panda?.86:british?.30:dog?-.17:0
     const back=[-1,1].map(side=>footfall(s,false,side,r,short))
     const lead=[-1,1].map(side=>footfall(s,true,side,r,short))
     const load=(back[0].push+back[1].push)*running
@@ -242,7 +245,7 @@ const Rig = (() => {
     const shoulder=fore+running*3+bound*4*cos(s)+hit*9
     const hips=hind-running*5-bound*4*cos(s)
     const pitch=typing*(.24+.048*abs(beat))-waiting*.07+tuck*.77+belly*.24+push*.08+mix(-.19,-.063,chin)+high*.139+toy*.35+fish*.15+running*.085*sin(s-.36)+wake*.22+hit*.14-raised*.1
-    const face=mul(ry(mix(neck,1.06,belly)*(1-cup)),mul(rx(pitch+.24*cup-.24*sip-.09*gulp),rz(tilt*(1-d)+hug*.16+m.sleepSide*.10*d+pat*.17*sin(t*6.4)+m.dizzy*.29*sin(t*9)-.15*wave+.07*hello)))
+    const face=mul(ry(mix(neck-swivel,1.06,belly)*(1-cup)),mul(rx(pitch+.24*cup-.24*sip-.09*gulp),rz(tilt*(1-d)+hug*.16+m.sleepSide*.10*d+pat*.17*sin(t*6.4)+m.dizzy*.29*sin(t*9)-.15*wave+.07*hello)))
     const headCenter=[
       (m.pawL-m.pawR)*6+typing*beat*2+waiting*sin(t*2.76)*4+turn*20+running*sin(s)*2.6,
       mix(123-torso*10,40,chin)+bob*(1.63-.86*chin)+rise*.70-crouch*.83-squish-hit*5-wake*28-pat*(2+4*sin(t*7))-fish*(5+4*sin(t*13))-toy*11-belly*60-tuck*14-push*11-typing*(3+4*beat*beat)+waiting*(3+2*sin(t*3)),
@@ -251,6 +254,7 @@ const Rig = (() => {
     headCenter[1]+=gulp*2.4-4*cup+wave*2
     const headScale=capy?[50,44,46]:animal===0?[48+chin*2,44-chin*4-hit*2,43]:[54+chin*2,45-chin*3,46]
     if(lamb){headScale[0]-=1;headScale[1]+=1}
+    if(tux){headScale[0]+=3;headScale[1]+=3;headScale[2]+=2}
     if(british){headScale[0]+=4;headScale[1]+=2}
     if(ragdoll){headScale[0]+=2;headScale[2]+=2}
     if(siamese){headScale[0]-=5;headScale[1]-=2}
@@ -302,14 +306,20 @@ const Rig = (() => {
         onHead(16,[0,cap+4,0],[8,14,9])
         onHead(15,[0,cap*.73,depth*.92],[10,5,8],rx(-.4))
       }
+    }else if(tux){
+      for(const side of [-1,1]){
+        const flutter=ears[side>0?1:0]
+        const joint=mul(rz(-side*(.59-.19*flutter)),rx(-.15+.12*bound*sin(s)))
+        onHead(45,[side*40,33+3*flutter,1],[19,23,16],joint)
+      }
     }else if(lamb){
       // Soft pendant ears pivot at their roots. Inner velvet follows the same joint.
       for(const side of [-1,1]){
-        const swing=(animalId==='latte'?.47:animalId==='peach'?.89:.66)+.22*running*sin(s-.64)+.23*ears[side>0?1:0]+.2*leap+.58*curled+.12*hello*side
+        const swing=(latte||animalId==='peach'?.89:.66)+.22*running*sin(s-.64)+.23*ears[side>0?1:0]+.2*leap+.58*curled+.12*hello*side
         const rot=mul(rz(side*swing),rx(-.07+.14*running*cos(s)))
         const ear=plus([side*42,9,2],mv(rot,[0,-23,0]))
-        onHead(34,ear,[15,36,14],rot)
-        onHead(35,plus(ear,mv(rot,[0,-8,10])),[10,22,5],rot)
+        onHead(34,ear,latte?[18,32,16]:[15,36,14],rot)
+        onHead(35,plus(ear,mv(rot,[0,-8,latte?12:10])),latte?[11,18,5]:[10,22,5],rot)
       }
       const bobble=bound*sin(s-.7)*1.6+leap*1.7
       if(animalId==='latte'){
@@ -355,7 +365,7 @@ const Rig = (() => {
     const center=[0,91-34*topple-11*tuck,0]
     const offset=mv(camera,mv(rotation,center).map((n,i)=>center[i]-n))
     const pivot=portrait?mv(view,headCenter).map(a=>-a):plus([0,-94+lift,0],offset)
-    if(portrait)pivot[1]-=hood===1?24:hood?9:(lamb?7:!dog&&!panda&&!capy?17:0)
+    if(portrait)pivot[1]-=hood===1?24:hood?9:(lamb||tux?7:!dog&&!panda&&!capy?17:0)
     const pose={animal,hood,coat,view,pivot,parts,face:[max(closed*(1-.97*hug),smooth(gulp,.52,.85)),max(happy,wave*.7),mouth*(1-hug),0],ears,gaze:[look*.64,-high*.64-.38*cup],
       head:plus(mv(view,headCenter),pivot),lift,contacts:[]}
     if(portrait)return pose
@@ -363,7 +373,7 @@ const Rig = (() => {
     // A loaf-shaped trunk bridging the hindquarters and the shoulder blades.
     const spine=atan2(shoulder-hips,chestY-hipsY)
     const length=hypot(shoulder-hips,chestY-hipsY)
-    const girth=(lamb?45:panda||capy?46:british?45:siamese?38:animal===0?39:42)-torso*6+(coat?2:0)
+    const girth=(lamb||tux?45:panda||capy?46:british?45:siamese?38:animal===0?39:42)-torso*6+(coat?2:0)
     const mid=[sway*1.65,(chestY+hipsY)/2,(shoulder+hips)/2]
     const trunk=rx(spine)
     blob(2,mid,[girth+3*d,length*.5+34-running*5,41-torso*7-fold*16-running*3],trunk)
@@ -371,6 +381,24 @@ const Rig = (() => {
     const collar=blend([0,chestY,shoulder],headCenter,.46)
     blob(22,collar,[34,32+abs(headCenter[1]-chestY)*.38,34],rx(.22))
     if(!coat&&(animal===1||dog||ragdoll||animal===8||animal===9))blob(8,[0,mid[1]-2,mid[2]+19],[25,40-24*d,22],rx(spine*.46))
+    if(tux&&!coat){
+      blob(8,[0,chestY-11,shoulder+21],[24,27-fold*12,18],rx(.26))
+      for(const side of [-1,1])blob(8,[side*13,chestY-6,shoulder+21],[14,16,14])
+    }
+    if(outfit.charm){
+      // Hang from the chest, so the cord follows posture without copying head turns.
+      const rock=.07*sin(t*2)+.21*running*sin(s-.55)+.15*turn
+      const length=coat?20:13
+      const root=[0,chestY-3,shoulder+39-16*fold]
+      const size=1-fold*.42
+      const pendant=plus(root,[length*sin(rock),-size*length*cos(rock),3])
+      for(const side of [-1,1]){
+        tube(48,[side*25,chestY+9,shoulder+16,1.4],[side*19,chestY+5,root[2],1.25],
+          [side*11,root[1]-3,root[2]+1,1.25],[pendant[0],pendant[1]+8*size,pendant[2],1.4])
+      }
+      blob(48,plus(pendant,[0,10*size,0]),[2.4,3,2])
+      blob(47,pendant,[13*size,3.8*size,13*size],mul(rz(rock),rx(-PI*.5)))
+    }
     if(coat){
       // Anchor the bow to the sternum, while the two wings use the moving
       // shoulder line. Keep both clear of the head when the cat lies down.
@@ -427,8 +455,8 @@ const Rig = (() => {
       }
       const ab=blend(a,b,.5),bc=blend(b,c,.5),ce=blend(c,end,.5)
       const left=blend(ab,bc,.5),right=blend(bc,ce,.5),mid=blend(left,right,.5)
-      if(ragdoll||british){
-        const extra=ragdoll?5:3
+      if(ragdoll||british||tux){
+        const extra=ragdoll||tux?5:3
         for(const joint of [a,ab,left,mid,right,ce,end])joint[3]+=extra
       }
       const near=-m.sleepSide
@@ -485,11 +513,11 @@ const Rig = (() => {
         const goal=[0,3,6].map(i=>view[i]*projected[0]+view[i+1]*projected[1]+view[i+2]*projected[2])
         foot=blend(foot,goal,tap.reach)
       }
-      if(lamb){
-        const seated=(1-torso)*(1-fold)*(1-attack)*(1-curled)*(1-push)*(1-typing)*(1-waiting)*(1-paw)
-        if(!front)foot=blend(foot,[side*33,15,39],seated)
+      const seated=(1-torso)*(1-fold)*(1-attack)*(1-curled)*(1-push)*(1-typing)*(1-waiting)*(1-paw)
+      if(lamb||tux){
+        if(!front)foot=blend(foot,[side*33,tux||latte?19:15,tux||latte?45:39],seated)
         else{
-          foot=blend(foot,[side*18,49,62],seated)
+          foot=blend(foot,[side*(latte||tux?28:18),49,62],seated)
           foot=blend(foot,[side*26,57,80],hug)
         }
       }
@@ -547,7 +575,15 @@ const Rig = (() => {
           if(coat===6)blob(40,blend(anchor,foot,.52),[16.8,15,16.8])
         }
       }
-      const socks=dog||animal===1||ragdoll||animal===8||animal===9
+      if(!front&&(tux||latte)&&seated>.02){
+        // Seated paws face forward. Tuck the pads into the sole before a stride.
+        const sole=mul(ry(side*.18),rx(-.36))
+        const pad=(kind,pos,scale)=>blob(kind,plus(foot,mv(sole,pos.map(n=>n*seated))),scale.map(n=>n*seated),sole)
+        pad(tux?49:33,[0,0,0],[16,17,15])
+        pad(46,[0,-2,14],[9,8,2.6])
+        for(const i of [-1,0,1])pad(46,[6*i,8-2*abs(i),13],[3,3.5,2])
+      }
+      const socks=dog||tux||animal===1||ragdoll||animal===8||animal===9
       if(front&&(socks||running>.001)){
         // Round the toes outwards across the foot without lengthening the leg.
         const size=socks?1:running

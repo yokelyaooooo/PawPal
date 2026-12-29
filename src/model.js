@@ -43,7 +43,12 @@ const Model = (() => {
         float welt=skull.z<0.?0.:exp(-pow(abs(seam-1.025)*18.,2.));
         p*=1.+.176*plush+.046*welt;
         p.y+=.038*plush;
-      }else if(animal>=10){
+      }else if(animal==13){
+        // Rounded square cheeks under a dense, slightly uneven velvet pile.
+        vec3 v=unitPoint(q);
+        p.xy=sign(p.xy)*pow(abs(p.xy),vec2(.88,.91));
+        p*=1.+.012*sin(18.*v.x+v.z)*sin(16.*v.y)*smoothstep(.50,.95,length(v.xy));
+      }else if(animal>=10&&animal<=12){
         vec3 q0=unitPoint(q);
         float seam=length((q0.xy+vec2(0.,.17))/vec2(.824,.742));
         float cap=q0.z<0.?1.:smoothstep(.87,1.18,seam);
@@ -73,6 +78,12 @@ const Model = (() => {
       p.y=sign(p.y)*pow(abs(p.y),.8);
     }
     if(kind==34)p.xz*=1.-.19*p.y;
+    if(kind==45)p.xz*=1.-.57*p.y;
+    if(kind==47){
+      // Five points, in the XZ plane. Keep the dome rounded in depth.
+      float angle=abs(mod(q.x+PI*.2,PI*.4)-PI*.2);
+      p.xz/=cos(angle)+2.28*sin(angle);
+    }
     if(kind>=27&&kind<=32)p=sign(p)*pow(abs(p),vec3(kind==27||kind==28?.26:.43));
     return knots[0].xyz+basis*p;
   }
@@ -106,6 +117,7 @@ const Model = (() => {
   }
   float dotAt(vec2 p,vec2 center,vec2 radius){return smoothEdge(length((p-center)/radius)-1.);}
   vec3 fur(){
+    if(animal==13)return vec3(.098,.089,.124);
     if(animal==0)return vec3(.038,.036,.052);
     if(animal==1)return vec3(1.,.61,.205);
     if(animal==2)return vec3(.168,.159,.19);
@@ -115,7 +127,7 @@ const Model = (() => {
     if(animal==7)return vec3(.97,.844,.676);
     if(animal==8)return vec3(1.,.968,.892);
     if(animal==12)return vec3(1.,.816,.83);
-    if(animal==11)return vec3(.942,.866,.79);
+    if(animal==11)return vec3(.997,.965,.917);
     if(animal==10)return vec3(1.,.967,.89);
     if(animal==9)return vec3(.756,.79,.84);
     return vec3(.78,.465,.274);
@@ -157,8 +169,8 @@ const Model = (() => {
   }
   void main(){
     if(border>0.){color=vec4(1.);return;}
-    bool coal=animal==0,orange=animal==1,dog=animal==2,panda=animal==3,capy=animal==4,lamb=animal>=10;
-    bool latte=animal==11,peach=animal==12;
+    bool coal=animal==0,orange=animal==1,dog=animal==2,panda=animal==3,capy=animal==4,lamb=animal>=10&&animal<=12;
+    bool latte=animal==11,peach=animal==12,tux=animal==13;
     vec3 n=normalize(normal);
     vec3 milk=vec3(1.,.963,.855),ink=vec3(.133,.114,.137);
     vec3 base=fur();
@@ -172,17 +184,17 @@ const Model = (() => {
       if(animal==9)base=mix(base,graphite,.79*smoothstep(.4,.68,cos(12.*local.y+3.*local.z))*smoothstep(.1,.6,abs(local.x)));
     }
     if(lamb){
-      vec3 fleeceColor=latte?vec3(.942,.874,.789):peach?vec3(1.,.789,.812):vec3(.977,.91,.81);
-      vec3 skin=latte?vec3(.911,.732,.625):peach?vec3(1.,.894,.804):vec3(1.,.884,.748);
+      vec3 fleeceColor=latte?vec3(.997,.955,.899):peach?vec3(1.,.789,.812):vec3(.977,.91,.81);
+      vec3 skin=latte?vec3(1.,.924,.846):peach?vec3(1.,.894,.804):vec3(1.,.884,.748);
       if(kind==1){
         float seam=length((local.xy+vec2(0.,.17))/vec2(.824,.742));
         float hoodFur=(hood>0?0.:local.z<0.?1.:smoothstep(.935,.986,seam));
         base=mix(skin,fleeceColor+wool(local)*.84,hoodFur);
         base*=1.-.12*exp(-abs(seam-.948)*20.)*(hood==0?1.:0.);
       }
-      if(kind==3||kind==23||kind==25||kind==26)base=latte?mix(skin,vec3(.49,.318,.275),smoothstep(.57,.97,local.y)):skin*.984;
+      if(kind==3||kind==23||kind==25||kind==26)base=latte?mix(skin,fleeceColor,smoothstep(.5,.91,local.y)):skin*.984;
       if(kind==34||kind==33)base=fleeceColor+wool(local*.64);
-      if(kind==34&&latte)base=mix(vec3(.52,.338,.256),fleeceColor,smoothstep(-.7,.68,local.y));
+      if(kind==34&&latte)base+=vec3(.0,-.026,-.04)*(1.-smoothstep(-.9,.31,local.y));
       if(kind==35)base=mix(vec3(.983,.683,.613),vec3(.98,.876,.742),smoothstep(.35,.98,length(local.xy)));
       if((kind==2||kind==21||kind==22)&&coat==0)base+=wool(local);
     }
@@ -195,6 +207,17 @@ const Model = (() => {
     if(kind==42)base=vec3(.49,.276,.165);
     if(kind==43)base=mix(vec3(.165,.625,.735),vec3(.437,.887,.888),local.y*.5+.5);
     if(kind==44)base=vec3(.15,.48,.643);
+    if(kind==45){
+      float inner=dotAt(local.xy,vec2(0.,.285),vec2(.62,.50))*smoothstep(.26,.66,local.z);
+      base=mix(base,vec3(.95,.696,.685),inner);
+    }
+    if(kind==46)base=vec3(1.,.723,.748);
+    if(kind==47||kind==48){
+      float gleam=pow(max(0.,dot(n,normalize(vec3(-.41,.46,.79)))),9.);
+      base=mix(vec3(.863,.456,.06),vec3(1.,.867,.391),.6+.32*n.y)+gleam*.52;
+      bright=.45;
+    }
+    if(tux&&(kind==2||kind==21||kind==22||kind==45||kind==49))base+=wool(local*.81)*.68;
     if(kind==24&&panda)base=ink;
     if(kind==25||kind==26){
       if(kind==25&&(dog||orange||animal==6||animal==8||animal==9))base=milk;
@@ -239,7 +262,7 @@ const Model = (() => {
     if(kind==5)base=dog?vec3(.106,.094,.123):panda?ink:vec3(.48,.274,.163);
     if(kind==6)base=vec3(1.,.481,.038);
     if(kind==7)base=vec3(.282,.593,.178);
-    if(kind==8)base=milk;
+    if(kind==8)base=tux?vec3(1.,.971,.93)+.65*wool(local*.72):milk;
     if(kind==9)base=vec3(.969,.548,.491);
     if(kind==10)base=fleece();
     if(kind==11)base=vec3(1.,.88,.849);
@@ -260,6 +283,15 @@ const Model = (() => {
       vec2 p=local.xy;
       float front=smoothstep(.08,.24,local.z);
       vec2 sym=vec2(abs(p.x),p.y);
+      if(tux){
+        // A narrow white bridge ends in two soft, joined cheek patches.
+        float bridge=length((p-vec2(0.,-.211))/vec2(.167+.12*max(0.,-p.y),.53));
+        float cheeks=length((sym-vec2(.205,-.548))/vec2(.341,.262));
+        float edge=min(bridge,cheeks)-.09*exp(-9.*abs(bridge-cheeks));
+        float fluff=wool(local*.85);
+        base=mix(base,vec3(1.,.967,.925),front*(1.-smoothstep(.95,1.06,edge+fluff*.85)));
+        base+=fluff*.74;
+      }
       if(orange){
         float stripes=smoothEdge(abs(p.x)-.062)*smoothstep(.20,.30,p.y)
           +smoothEdge(abs(sym.x-.255+.05*p.y)-.054)*smoothstep(.37,.49,p.y)
@@ -303,10 +335,10 @@ const Model = (() => {
         vec3 faceColor=base;
         float happy=face.y;
         float lid=face.x;
-        vec2 eye=lamb?vec2(.386,-.16):vec2(capy?.578:.416,capy?-.042:-.137);
-        float radius=latte?.141:peach?.138:lamb?.123:coal?.213:capy?.074:panda?.144:.17;
+        vec2 eye=tux?vec2(.37,-.185):latte?vec2(.347,-.142):lamb?vec2(.386,-.16):vec2(capy?.578:.416,capy?-.042:-.137);
+        float radius=tux?.154:latte?.137:peach?.138:lamb?.123:coal?.213:capy?.074:panda?.144:.17;
         vec2 e=(vec2(sym.x*(.964+.17*sym.x*sym.x),p.y)-eye-gaze*vec2(sign(p.x),1.)*.042)/vec2(radius,radius*(coal?1.16:1.28));
-        float stroke=(lamb?.125:coal?.121:animal>=5?.234:.142)+detail;
+        float stroke=(tux||lamb?.125:coal?.121:animal>=5?.234:.142)+detail;
         vec3 gold=mix(vec3(1.,.714,.121),vec3(1.,.869,.356),clamp(.6-e.y*.5,0.,1.));
         if(!coal)gold=orange?vec3(.32,.26,.14):capy?vec3(.202,.125,.1):vec3(.895,.647,.341);
         if(animal==5)gold=vec3(1.,.643,.175);
@@ -319,7 +351,8 @@ const Model = (() => {
         float edge=lid*(1.-happy)*.50*(1.-smoothstep(.68,1.,lid));
         vec2 q=vec2(e.x,(e.y+edge-lid*closeCurve)/max(.09,1.-lid));
         // Match the eye's projected width and height on the flattened skull.
-        if(latte)q.y*=1.075;
+        if(latte||tux)q.y*=1.075;
+        if(latte||tux)gold=mix(vec3(.13,.107,.152),vec3(.32,.309,.405),clamp(-q.y,0.,1.));
         float a=length(q);
         float band=smoothEdge(a-1.-stroke);
         float pupil=smoothEdge(a-1.+stroke);
@@ -328,21 +361,44 @@ const Model = (() => {
         float eyeMask=mix(oval,arc,smoothstep(.62,.96,lid));
         if(capy)eyeMask=smoothEdge(max(abs(e.y-lid*closeCurve)-.37,abs(e.x)-1.12));
         vec3 pupilShade=lamb?vec3(.152,.076,.052):vec3(.018,.016,.027);
+        if(latte||tux){
+          pupilShade=mix(vec3(.048,.037,.067),vec3(.139,.178,.247),smoothstep(.18,.94,q.y));
+          float rim=smoothEdge(abs(length(q)-1.144)-.047)*(1.-lid);
+          faceColor=mix(faceColor,vec3(.875,.811,.761),rim*smoothstep(-.12,.89,q.y)*.75);
+          if(tux)gold+=vec3(.109,.103,.126);
+          if(tux)gold=mix(gold,vec3(.816,.781,.867),lid);
+        }
         faceColor=mix(faceColor,pupilShade,pupil*(1.-lid));
         faceColor=mix(faceColor,gold,eyeMask);
         float glint=dotAt(q,vec2(-sign(p.x)*.28,.34),vec2(coal?.17:.20));
+        if(latte||tux){
+          vec2 spec=vec2(q.x*sign(p.x)+.31,q.y-.33);
+          glint=dotAt(vec2(spec.x,spec.y-.45*spec.x),vec2(0.),vec2(.283,.14));
+        }
         glint+=.69*dotAt(q,vec2(sign(p.x)*.29,-.31),vec2(.085));
         faceColor=mix(faceColor,vec3(1.,.985,.882),glint*(1.-lid)*(capy?0.:1.));
         vec3 lip=coal?vec3(.93,.536,.468):vec3(.23,.127,.105);
         if(animal>=5)lip=vec3(.76,.35,.364);
-        if(coal){
+        if(latte||tux){
+          // One tiny fork of embroidery below the nose, with rounded thread ends.
+          // The mouth is narrower than the nose even at the smallest render size.
+          vec2 tip=vec2(sym.x,p.y+.495);
+          vec2 arm=vec2(.042,-.038);
+          float fork=length(tip-arm*clamp(dot(tip,arm)/dot(arm,arm),0.,1.));
+          float stem=length(tip-vec2(0.,clamp(tip.y,0.,.085)));
+          float seam=smoothEdge(min(stem,fork)-.0098-.031*detail);
+          faceColor=mix(faceColor,vec3(.365,.18,.189),seam*(1.-face.z));
+          vec2 nose=vec2(p.x*(1.-.22*(p.y+.386)/.07),p.y+.386);
+          float button=dotAt(nose,vec2(0.),vec2(.091,.073));
+          vec3 thread=mix(vec3(.715,.242,.292),vec3(1.,.566,.614),smoothstep(-.064,.057,nose.y));
+          faceColor=mix(faceColor,thread,button);
+        }else if(coal){
           float nose=dotAt(vec2(p.x,p.y-.40*abs(p.x)),vec2(0.,-.409),vec2(.057,.037));
           faceColor=mix(faceColor,vec3(1.,.67,.61),nose);
         }else if(lamb){
           float muzzle=dotAt(p,vec2(0.,-.48),vec2(.25,.208));
           faceColor=mix(faceColor,vec3(1.,.94,.825),muzzle);
           float smile=smoothEdge(max(abs(p.y+.546-4.*pow(abs(sym.x-.067),2.))-.018,sym.x-.134));
-          if(latte)smile=smoothEdge(max(abs(p.y+.523+.79*sym.x)-.028,sym.x-.122));
           if(peach)smile=smoothEdge(max(abs(p.y+.594-3.8*p.x*p.x)-.021,sym.x-.139));
           faceColor=mix(faceColor,vec3(.375,.212,.177),smile);
           faceColor=mix(faceColor,vec3(.667,.33,.287),dotAt(vec2(p.x,p.y-.38*sym.x),vec2(0.,-.443),vec2(.086,.064)));
@@ -356,7 +412,7 @@ const Model = (() => {
         float blush=dotAt(sym,vec2(.653,-.415),vec2(.115,.063));
         if(lamb)blush=exp(-.94*pow(length((sym-vec2(.526,-.38))/vec2(.16,.137)),2.));
         if(peach)blush*=1.26;
-        if(latte)blush*=.76;
+        if(latte||tux)blush=(tux?1.52:.64)*exp(-pow(length((sym-vec2(.445,-.421))/vec2(.155,.132)),2.));
         faceColor=mix(faceColor,vec3(1.,.549,.533),blush*min(.92,happy*.69+(lamb?.69:coal?.23:.31)));
         base=mix(base,faceColor,front);
         bright=front*max(eyeMask,glint);
@@ -377,13 +433,13 @@ const Model = (() => {
     float lit=clamp(.53+.47*dot(n,normalize(vec3(-.38,.74,.58))),0.,1.);
     float fres=pow(1.-abs(n.z),3.);
     vec3 shaded=base*(.75+.25*lit)+vec3(.07,.06,.055)*lit*lit+.072*fres;
-    if(coal&&(kind<10||kind==21||kind==22)&&(kind!=1||hood==0)&&((kind!=2&&kind!=21&&kind!=22)||coat==0))shaded=base*(.60+.4*lit)+vec3(.029,.026,.037)*lit*lit+.088*fres;
+    if((coal||tux)&&(kind<10||kind==21||kind==22)&&(kind!=1||hood==0)&&((kind!=2&&kind!=21&&kind!=22)||coat==0))shaded=base*(.60+.4*lit)+vec3(.029,.026,.037)*lit*lit+.088*fres;
     // Near-side contour light and cooler far limbs separate two legs
     // crossing in silhouette, especially on coal and the dark panda paws.
     if(abs(legShade)>.0001){
       float farLeg=max(0.,-legShade),nearLeg=max(0.,legShade);
       shaded*=1.-farLeg*.26;
-      if(coal||panda||dog){
+      if(coal||panda||dog||tux){
         shaded+=nearLeg*(vec3(.067,.065,.09)+vec3(.14,.128,.16)*fres);
         if(coal)shaded+=nearLeg*vec3(.13,.12,.17)*fres;
         shaded+=farLeg*vec3(.009,.008,.02);
@@ -487,7 +543,7 @@ const Model = (() => {
       catch(error){console.warn('PawPal: using the 2D renderer',error);renderer=null}
     }
     if(!renderer)return false
-    const extent=size*352/(portrait?(pose.hood===1?174:pose.hood?151:pose.animal>=10?145:139):220)
+    const extent=size*352/(portrait?(pose.hood===1?174:pose.hood?151:pose.animal===13?139:pose.animal>=10?145:139):220)
     const resolution=portrait?320:pose.print?2048:Math.max(192,Math.min(800,Math.ceil((pose.renderSize||size)*1.6*devicePixelRatio/64)*64))
     const image=renderer.render(pose,resolution,portrait?0:Math.max(4.0,Math.min(7,300/size)))
     if(!image)return false

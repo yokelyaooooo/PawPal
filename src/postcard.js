@@ -176,9 +176,10 @@ function setupPostcards(){
     play(!stage.calm)
   }
   function emotes(){
-    if($('#expressions').dataset.selection===frame.id+'-'+frame.f.outfit.hood+'-'+frame.f.outfit.coat)return
+    const selection=[frame.id,frame.f.outfit.hood,frame.f.outfit.coat,!!frame.f.outfit.charm].join('-')
+    if($('#expressions').dataset.selection===selection)return
     $('#expressions').replaceChildren()
-    $('#expressions').dataset.selection=frame.id+'-'+frame.f.outfit.hood+'-'+frame.f.outfit.coat
+    $('#expressions').dataset.selection=selection
     for(const [id,title] of Object.entries(Expressions.list)){
       const el=button('#expressions',title,{emote:id})
       const thumb=document.createElement('canvas')
@@ -224,7 +225,7 @@ function setupPostcards(){
     shots=stage.moments.take()
     frame=newest()?.frame
     if(!frame||frame.id!==settings.pet||frame.scene!==settings.scene||
-        frame.f.outfit.hood!==outfit.hood||frame.f.outfit.coat!==outfit.coat)
+        frame.f.outfit.hood!==outfit.hood||frame.f.outfit.coat!==outfit.coat||frame.f.outfit.charm!==outfit.charm)
       return toast('伙伴正在赶来，请稍后再拍')
     opening=true;stage.frozen=true
     name=settings.names[frame.id];date=new Date()

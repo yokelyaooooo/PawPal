@@ -28,10 +28,10 @@ const assert=require('node:assert/strict')
           const anim=new Rig.Animator()
           let id=Paw.groups[j%Paw.groups.length][i]||Paw.sheep[i%3]
           let outfit={hood:hoods[i]||'none',coat:coats[i]||'none'}
-          if(test==='lineup')outfit={}
+          if(test==='lineup')outfit={charm:id==='tuxedo'||id==='latte'}
           if(test==='wardrobe'){
             id=j===0?(i===5?'lamb':'coal'):Paw.groups[1][i]||'lamb'
-            if(j===1)outfit={}
+            if(j===1)outfit={charm:id==='tuxedo'}
             if(j===2)outfit={hood:hoods[(i+2)%5],coat:coats[(i+3)%5]}
           }
           const name=test==='fit'?['sit','sit','run','left','sleep','sit'][j]:'sit'

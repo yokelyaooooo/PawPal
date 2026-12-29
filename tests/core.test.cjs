@@ -242,10 +242,12 @@ test('chest settles before chin, tail wraps before sleep and eyes reopen first',
 test('wardrobes are empty by default, independent, backward compatible and validated per slot',()=>{
   const old=clean({pet:'coal',names:{coal:'豆豆'},speed:3,bindings:{right:'love'}})
   assert.equal(old.names.coal,'豆豆');assert.equal(old.speed,3);assert.equal(old.bindings.right,'love')
-  assert.equal(Object.keys(old.outfits).length,13)
+  assert.equal(Object.keys(old.outfits).length,14)
   for(const outfit of Object.values(old.outfits))assert.deepEqual(outfit,{hood:'none',coat:'none'})
   old.outfits.coal.hood='bunny'
   old.outfits.silver.coat='garden'
+  old.outfits.tuxedo.charm=true
+  assert.equal(clean({outfits:{latte:{charm:'true'}}}).outfits.latte.charm,undefined)
   old.outfits.ragdoll={hood:'bear',coat:'star'}
   assert.deepEqual(clean(old),old)
   assert.equal(clean().outfits.coal.hood,'none')
@@ -263,7 +265,18 @@ test('all companions have one picker slot and lamb ears fold under hats',()=>{
   assert.equal(ears('bunny').length,0)
   assert.equal(clean({pet:'lamb'}).names.lamb,'棉花糖')
 })
-test('all 546 pet and clothing combinations preserve the head and paw anchors across actions',()=>{
+test('the tuxedo cat has its own material, ears and pads and uses a hood without clipping through',()=>{
+  const a=new Animator()
+  let state
+  for(let i=0;i<90;i++)state=a.frame({name:'sit',phase:.5,t:i/60},1/60,0,0,0)
+  const bare=anatomy('tuxedo',state)
+  assert.equal(bare.animal,13)
+  assert.equal(bare.parts.filter(p=>p.kind===45).length,2)
+  assert.equal(bare.parts.filter(p=>p.kind===46).length,8)
+  assert.equal(bare.parts.filter(p=>p.kind===34||p.kind===47).length,0)
+  assert.equal(anatomy('tuxedo',state,{hood:'bear'}).parts.some(p=>p.kind===45),false)
+})
+test('all 1176 outfit and charm combinations preserve the head and paw anchors across actions',()=>{
   const {species,hoods,coats}=require('../src/core.js')
   let count=0
   for(const id of Object.keys(species)){
@@ -276,10 +289,11 @@ test('all 546 pet and clothing combinations preserve the head and paw anchors ac
       return {state,base}
     })
     const feet=p=>p.parts.filter(q=>q.kind===3).map(q=>q.knots.slice(-4))
-    for(const hood of Object.keys(hoods))for(const coat of Object.keys(coats)){
+    for(const hood of Object.keys(hoods))for(const coat of Object.keys(coats))for(const charm of [true,false]){
       count++
       for(const {state,base} of sample){
-        const pose=anatomy(id,state,{hood,coat})
+        const pose=anatomy(id,state,{hood,coat,charm})
+        assert.equal(pose.parts.some(p=>p.kind===47),charm)
         assert.equal(pose.hood,Object.keys(hoods).indexOf(hood))
         assert.equal(pose.coat,Object.keys(coats).indexOf(coat))
         assert.deepEqual(pose.head,base.head)
@@ -291,7 +305,7 @@ test('all 546 pet and clothing combinations preserve the head and paw anchors ac
       }
     }
   }
-  assert.equal(count,546)
+  assert.equal(count,1176)
 })
 test('hind paws alternate support and travel continuously through every gait',()=>{
   for(const short of [-.17,0,.3,.86,1])for(const fast of [0,.25,.5,.75,1]){

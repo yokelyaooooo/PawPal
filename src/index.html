@@ -83,7 +83,14 @@
   <section class="panel page" id="wardrobe" hidden>
     <div class="row">
       <h2><i data-icon="shirt"></i>我的搭配</h2>
-      <button class="link" id="undress"><i data-icon="refresh"></i>全部脱下</button>
+      <div class="row accessories">
+        <button id="charm" aria-pressed="false" title="单独佩戴或取下星星挂坠">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
+            <path d="M12 2 15 8.4 22 9.5 17 14.6 18.2 22 12 18.5 5.8 22 7 14.6 2 9.5 9 8.4Z" fill="#ffca55" stroke="#b67516" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>星星坠
+        </button>
+        <button class="link" id="undress"><i data-icon="refresh"></i>全部脱下</button>
+      </div>
     </div>
     <p id="wearing" aria-live="polite"></p>
     <div class="rack">

@@ -14,7 +14,8 @@ const Art = (() => {
     border:['#525158','#32323a','#1c1b23','#171820','#78747e','#a36839','#b77571'],
     panda:['#fffcf5','#fff9eb','#e4dace','#393435','#fff','#95683d','#403d42'],
     lamb:['#fff1d9','#ffddba','#f2bd9b','#714735','#fffaf0','#724733','#ffaca7'],
-    latte:['#f4d4b8','#e8bca1','#d9a182','#614232','#fbf1df','#583a2d','#ffc4b5'],
+    latte:['#fffcf4','#fff1e1','#e9d2bd','#886955','#fff9ef','#4f3b37','#ffc4b5'],
+    tuxedo:['#343041','#211d2c','#13101e','#0b0812','#514a62','#9b92ad','#f4bbb7'],
     peach:['#ffebdb','#ffe0c6','#f6c1b3','#864f48','#ffcfd7','#753e36','#ffa6a9'],
     capy:['#d6965c','#b97744','#93502b','#693c29','#efb479','#412416','#713b27']
   }
@@ -106,13 +107,13 @@ const Art = (() => {
     const {name:a='sit',t=0,phase:u=0,flip=false}=f
     const [light,base,dark,ink,shine,iris,pink]=coats[id]
     const lamb=Paw.sheep.includes(id),dog=id==='border', panda=id==='panda', capy=id==='capy', orange=id==='marmalade'
-    const latte=id==='latte',peach=id==='peach'
-    const cream='#fff4df',limb=panda?'#312e34':base, toe=lamb?'#ffe4cc':dog||orange?cream:limb
+    const latte=id==='latte',peach=id==='peach',tux=id==='tuxedo'
+    const cream='#fff4df',limb=panda?'#312e34':base, toe=latte||tux?'#fff8ee':lamb?'#ffe4cc':dog||orange?cream:limb
     const rolling=a==='roll'||a==='tumble', snooze=a==='sleep'
     const moving=!snooze&&!rolling&&!f.pose?.tap&&(a==='walk'||a==='run'||a==='push'||f.chasing||f.pose?.gait>.18)
     const step=f.pose?.stride??t*(a==='run'?21:13), reach=sin(PI*u), pulse=sin(t*2.7)
     const fast=f.pose?.fast??(a==='run'?1:0)
-    const compact=lamb?.69:capy?1:panda?.86:id==='british'?.30:dog?-.17:0
+    const compact=lamb?.69:tux?.58:capy?1:panda?.86:id==='british'?.30:dog?-.17:0
     const jump=a==='jump'||a==='love'
     const toy=a==='yarn'&&f.drag, cuddle=a==='pat'||a==='love', munch=a==='fish'
     const turn=a==='spin', roll=rolling?(f.pose?.roll??tau*u)+(f.pose?.tumble||0):0
@@ -160,9 +161,12 @@ const Art = (() => {
       }else for(let d of [-1,1]) g(d*50,-37,sin(t*2+d)*.023,()=>{
         if(lamb){
           g(20,57,-.59+.15*sin(t*3)+.16*sin(step)*Number(moving),()=>{
-            o(0,0,21,51,latte?'#a0765d':shine,'#bc9677',2.2)
+            o(0,0,21,latte?44:51,shine,'#bc9677',2.2)
             o(0,11,13,32,'#fcc3b5')
           })
+        }else if(tux){
+          p('M-29 -1 Q-4 -28 19 -27 Q31 -27 24 20Z',base,ink,2.5)
+          p('M-16 -4 Q-1 -19 16 -21 Q22 -19 17 6Z',pink)
         }else if(panda||capy){
           o(3,1,panda?24:13,panda?24:17,panda?'#2f2d33':dark,ink,2)
           o(3,1,panda?14:8,panda?15:10,panda?'#514c50':'#743f2b')
@@ -202,7 +206,8 @@ const Art = (() => {
         for(let d of [-1,1]){o(d*10,10,6,16,'#b48fad',ink,1,-d*.4);o(d*14,0,16,12,'#c4a0bd',ink,1)}
         o(0,0,7,7,'#d5afcc',ink,1)
       })
-      if(lamb)o(0,35,21,15,cream)
+      if(lamb&&!latte)o(0,35,21,15,cream)
+      if(tux)p('M0 -19 C-14 -19 -9 14 -30 23 C-51 33 -34 54 -13 49 Q0 45 13 49 C34 54 51 33 30 23 C9 14 14 -19 0 -19','#fff9ef')
       if(dog) p('M-11 -49 Q1 -51 11 -49 Q7 -12 24 8 Q45 32 34 54 Q4 68 -34 54 Q-42 22 -26 12 Q-8 -6 -11 -49',cream)
       if(orange){
         for(let d of [-1,0,1])g(d*18,-46+abs(d)*2,d*.18,()=>p('M-5 0 Q0 36 5 0','#cf6426'))
@@ -222,21 +227,22 @@ const Art = (() => {
         c.restore()
       }
       if(capy) o(0,39,43,26,'#794731')
-      if(!panda&&!dog&&!capy&&!lamb) {
+      if(!panda&&!dog&&!capy&&!lamb&&!tux) {
         p('M-59 -22 Q-53 -29 -42 -32',null,shine,4)
         o(-36,-34,2,2,shine)
       }
       const blink=((t+1.17)%4.15)<.125 && !portrait
       const closed=blink||snooze||(cuddle&&!(lamb&&a==='love'))||munch||stretch>.5
       for (let d of [-1,1]) {
-        const cx=d*(capy?40:30)+lookX*5, cy=(capy?3:11)+lookY*5
+        const cx=d*(capy?40:latte?26:30)+lookX*5, cy=(capy?3:11)+lookY*5
         if(panda)o(cx,cy,21,25,'#363239',null,0,d*-.49)
         if(closed || capy) {
           g(cx,cy,0,()=>p(capy&&!closed?'M-8 0 L8 0':snooze||blink?'M-11 0 Q0 7 11 0':'M-11 2 Q0 -12 11 2',
-            null,panda||dog?'#fff1d5':id==='coal'?'#efbf61':ink,4))
-        }else if(latte&&a!=='dizzy'){
-          o(cx,cy,11,11,'#372321','#574037',1.5)
-          o(cx-3,cy-4,2.6,2.6,'#fff9eb')
+            null,panda||dog||tux?'#fff1d5':id==='coal'?'#efbf61':ink,4))
+        }else if((latte||tux)&&a!=='dizzy'){
+          const r=tux?12:11
+          o(cx,cy,r,r,gr(cx,cy-r,cx,cy+r,'#38435a','#100d19','#201b2b'),tux?'#837d95':'#473538',1.5)
+          o(cx-3,cy-4,3.2,1.65,'#fff9eb',null,0,-.4)
           o(cx+4,cy+3,1.1,1.1,'#ffe5c7')
         }else if(a==='dizzy'){
           g(cx,cy,t*4,()=>p('M-12 0 A12 12 0 1 0 0 -12 Q-9 -12 -8 -2 Q-7 5 0 5 T2 -2',null,iris,3))
@@ -249,19 +255,22 @@ const Art = (() => {
           o(px-r*.27,py-r*.46,Math.max(3,r*.22),Math.max(3,r*.22),'#fffdf2')
           o(px+r*.25,py+r*.31,r*.092,r*.092,'#fff')
         }
-        if(!capy) o(d*51,31,8,4,orange?'#fc9360':panda?'#ffb59e':'#d58883',null,0,d*-.12)
-        if(!capy && !dog && !panda&&!lamb)g(d*59,29,0,()=>{
+        if(tux||latte)o(d*34,29,8,5,'#ff989868')
+        else if(!capy)o(d*51,31,8,4,orange?'#fc9360':panda?'#ffb59e':'#d58883',null,0,d*-.12)
+        if(!capy && !dog && !panda&&!lamb&&!tux)g(d*59,29,0,()=>{
           p('M0 -5 L26 -9 M1 2 L25 6',null,orange?'#854425':'#2c2731',2.5)
         },d,1)
       }
       g(lookX*6,lookY*3+29,0,()=>{
         let line=id==='coal'?'#e1bbb1':capy?'#392522':'#462d2c'
-        if(a==='meow'||munch||a==='love'){
+        if((a==='meow'||munch||a==='love')&&!(lamb&&a==='love')){
           const r=3+7*abs(sin(t*(munch?12:5)))
           o(0,10,8,r,'#6d3239',ink,1.8)
           o(0,10+r*.45,6,r*.46,'#fb8f93')
-        }else p(latte?'M-9 12 L0 5 L9 12':peach?'M-9 5 Q0 16 9 5':'M-10 6 Q-4 11 0 4 Q4 11 10 6',null,line,latte?3.6:2.2)
-        if(capy)p('M-10 0 l-4 -4 M10 0 l4 -4 M0 -3 v8',null,line,3.5)
+        }else if(latte||tux)p('M0 0 V5 M-3.4 8 L0 5 L3.4 8',null,'#6d393b',1.45)
+        else p(peach?'M-9 5 Q0 16 9 5':'M-10 6 Q-4 11 0 4 Q4 11 10 6',null,line,2.2)
+        if(latte||tux)p('M-7 -2 Q-8 -7 0 -7 Q8 -7 7 -2 Q0 7 -7 -2Z',gr(0,-7,0,2,'#ff93a2','#b33c50'))
+        else if(capy)p('M-10 0 l-4 -4 M10 0 l4 -4 M0 -3 v8',null,line,3.5)
         else p('M-5 -2 Q-7 -6 0 -6 Q7 -6 5 -2 Q0 5 -5 -2Z',lamb?'#995549':dog||panda?'#211b1c':orange?'#744036':'#ffaf9f')
       },dog?1.45:1,dog?1.45:1)
       if(capy&&!dressed)g(0,-44+pulse,0,()=>{
@@ -315,6 +324,7 @@ const Art = (() => {
         g(moving?-15:8,hip,moving?-.24:0,()=>{
           o(0,0,52,57,lamb?gr(0,-38,0,50,shine,peach?'#ffbccb':'#f1e3d6'):gr(0,-38,0,50,base,dark),ink,2.6)
           if(dog||orange)o(-6,12,33,42,cream)
+          if(tux)o(-6,-9,30,31,'#fff8ee')
           if(coat!=='none'){
             const color={sailor:'#568ce8',bee:'#ffcb37',berry:'#ff5470',garden:'#63cda2',star:'#a080fa',lilac:'#b398b0'}[coat]
             c.save()
@@ -332,7 +342,13 @@ const Art = (() => {
             p('M-44 -11L-65 28Q0 51 65 28L44 -11Q0 1 -44 -11Z','#b796ba',ink,2)
             for(const d of [-1,1])p('M'+(d*19)+' -3l'+(d*12)+' 35',null,'#e5cade',4)
           }
-          if(!moving)for(const d of [-1,1])o(d*36,41,19,13,toe,ink,2.4)
+          if(!moving)for(const d of [-1,1]){
+            o(d*36,41,19,latte||tux?17:13,tux?base:toe,ink,2.4)
+            if(latte||tux){
+              o(d*36,44,9,7,'#ffb3bf')
+              for(const i of [-1,0,1])o(d*36+i*6,34+abs(i)*2,2.8,3.3,'#ffb3bf')
+            }
+          }
         },snooze?1.27:1,snooze?.5:moving?.78:1)
         if(moving)backLeg(true)
         // front paws swing in opposition to hind legs
@@ -389,6 +405,10 @@ const Art = (() => {
         let headY=snooze?34+pulse*1.5:-30+(f.pose?.tap?.dip||0)*17+pulse*2.3+(moving?4+sin(step*2)*3:0)+stretch*29
         const tilt=snooze?-.18:rollFace+(a==='busy'?.18*sin(t*3):a==='typing'?.06*sin(t*16):0)+(cuddle?sin(t*6)*.15:-.055+sin(t*1.55)*.04+lookX*.055)
         g(snooze?-16:moving?18:-6,headY+(munch?sin(t*14)*4:0),tilt+(moving?.095:0),head, snooze?.77:dressed?.86:1, snooze?.72:dressed?.86:1)
+        if(f.outfit?.charm&&!snooze)g(moving?15:0,49+stretch*15,.08*pulse+.15*Number(moving)*sin(step),()=>{
+          p('M-22 -16 Q0 1 22 -16',null,'#d49532',1.8)
+          p('M0 -11 L3 -4 11 -3 5 2 7 10 0 6 -7 10 -5 2 -11 -3 -3 -4Z',gr(0,-10,0,9,'#fff6a0','#f3a822'),'#bb711a',1)
+        })
         for(let i of [0,1])if(lifts[i]>=.3)paw(i*2-1,lifts[i])
         if(a==='sip'){
           const k=f.pose?.cup??reach

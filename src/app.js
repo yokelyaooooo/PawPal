@@ -121,7 +121,8 @@ function wear(patch){
 }
 function setupWardrobe(){
   $$('[data-group]').forEach(el=>el.onclick=()=>showGroup(Number(el.dataset.group)))
-  $('#undress').onclick=()=>wear({hood:'none',coat:'none'})
+  $('#undress').onclick=()=>wear({hood:'none',coat:'none',charm:false})
+  $('#charm').onclick=()=>wear({charm:!settings.outfits[settings.pet].charm})
   for(const [slot,items] of [['hood',Paw.hoods],['coat',Paw.coats]]){
     for(const [id,label] of Object.entries(items)){
       const el=button('#'+slot+'s',label,{[slot]:id})
@@ -138,7 +139,8 @@ function setupWardrobe(){
 }
 function renderWardrobe(s,changed){
   const outfit=s.outfits[s.pet]
-  const present=outfit.hood!=='none'||outfit.coat!=='none'
+  const present=outfit.hood!=='none'||outfit.coat!=='none'||outfit.charm
+  $('#charm').setAttribute('aria-pressed',!!outfit.charm)
   $('#undress').disabled=!present
   $('#wearing').textContent=Paw.species[s.pet][1]+' · '+s.names[s.pet]+' 的搭配会单独保存'
   $('#hoodName').textContent=Paw.hoods[outfit.hood]
@@ -364,7 +366,7 @@ function setup(){
 }
 function render(s){
   const changed=!$('#toys canvas')||settings.pet!==s.pet
-  const redraw=changed||settings.outfits[s.pet].hood!==s.outfits[s.pet].hood||settings.outfits[s.pet].coat!==s.outfits[s.pet].coat
+  const redraw=changed||['hood','coat','charm'].some(key=>settings.outfits[s.pet][key]!==s.outfits[s.pet][key])
   settings=s
   stage.configure(s)
   document.body.classList.toggle('moon',s.scene===2)
