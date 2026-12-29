@@ -91,6 +91,7 @@ jobs:
           node tests/installer.cjs
           node tests/packages.cjs
           node tests/ui.cjs --packaged
+          node tests/garden-ui.cjs --packaged
           node tests/portable.cjs
       - name: Install and uninstall in a temporary folder
         if: runner.os == 'Windows'

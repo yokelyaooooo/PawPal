@@ -233,6 +233,7 @@ function setupBox(){
   }
 }
 function setup(){
+  GardenPanel.setup()
   $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
   for(const [id,[name,type]] of Object.entries(Paw.species)) {
     const el=button('#pets',name,{pet:id})
@@ -274,6 +275,8 @@ function setup(){
   $$('[data-tab]').forEach(b=>b.onclick=()=>{
     $$('[data-tab]').forEach(el=>el.setAttribute('aria-pressed',el===b))
     $$('.page').forEach(page=>page.hidden=page.id!==b.dataset.tab)
+    stage.live=b.dataset.tab!=='garden'
+    GardenPanel.preview()
   })
   $$('[data-win]').forEach(b=>b.onclick=()=>api.window(b.dataset.win))
   $$('[data-toggle]').forEach(b=>b.onclick=()=>{
@@ -368,6 +371,7 @@ function render(s){
   const changed=!$('#toys canvas')||settings.pet!==s.pet
   const redraw=changed||['hood','coat','charm'].some(key=>settings.outfits[s.pet][key]!==s.outfits[s.pet][key])
   settings=s
+  GardenPanel.render()
   stage.configure(s)
   document.body.classList.toggle('moon',s.scene===2)
   $('#stage').classList.toggle('night',s.scene===2)

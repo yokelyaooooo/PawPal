@@ -77,6 +77,7 @@ sealed class MouseEvents : NativeWindow {
     }
     [STAThread]
     static void Main(string[] args){
+        if(Array.IndexOf(args,"--garden")>=0){GardenWindows.Run();return;}
         var window=new MouseEvents(Array.IndexOf(args,"--typing")>=0);
         // Parent's stdin pipe also closes on a crash.
         var lifeline=new Thread(new ThreadStart(delegate{ Console.In.ReadToEnd(); Environment.Exit(0); }));

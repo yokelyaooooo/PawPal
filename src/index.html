@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PawPal · 桌面伙伴</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="garden.css">
+<script defer src="flora.js"></script><script defer src="garden-panel.js"></script>
 <script defer src="core.js"></script><script defer src="pet.js"></script><script defer src="play.js"></script>
 <script defer src="model.js"></script><script defer src="rig.js"></script><script defer src="character.js"></script>
 <script defer src="icons.js"></script><script defer src="coast.js"></script><script defer src="landscape.js"></script>
@@ -19,6 +21,7 @@
     <button data-tab="wardrobe"><i data-icon="shirt"></i>宠物衣橱</button>
     <button data-tab="actions"><i data-icon="sliders"></i>动作设置</button>
     <button data-tab="focus"><i data-icon="timer"></i>专注时钟</button>
+    <button data-tab="garden"><i data-icon="sprout"></i>窗台花园</button>
   </nav>
   <div class="win">
     <button class="round" data-icon="settings" id="settings" aria-label="偏好设置" title="偏好设置"></button>
@@ -134,7 +137,46 @@
       </select>
     </div>
   </section>
+  <section class="page" id="garden" hidden>
+    <div class="gardenShow">
+      <div class="meadow">
+        <canvas width="1280" height="940" id="gardenPreview" aria-label="花园模拟预览，展示两个窗口之间的藤蔓、开花和伙伴互动"></canvas>
+        <span class="gardenPill">花园预览</span>
+        <button id="scatter">试试落花</button>
+      </div>
+      <section class="panel gardenJournal">
+        <div class="row"><h2><i data-icon="letter"></i>花园明信片</h2>
+          <div class="gardenInline">每日自动生成<button class="switch" role="switch" data-garden="daily" aria-label="每日自动生成"></button></div></div>
+        <p id="gardenStats" aria-live="polite"></p>
+        <div class="row"><button class="primary" id="saveGarden"><i data-icon="save"></i>保存今日</button>
+          <button class="soft" id="album">打开相册</button></div>
+      </section>
+    </div>
+    <section class="panel gardenControls">
+      <div class="row"><div><h2>窗台花园</h2><p id="gardenState"></p></div>
+        <button class="switch" role="switch" data-garden="enabled" aria-label="开启窗台花园"></button></div>
+      <div class="plantBlock">
+        <div class="row"><strong>默认植物</strong>
+          <select id="density" aria-label="生长密度"><option value="1">稀疏</option><option value="2">适中</option><option value="3">繁茂</option></select></div>
+        <div id="plantPicker"></div>
+      </div>
+      <button id="mapGarden" aria-haspopup="dialog"><span>按应用选植物</span><span id="rulesCount"></span>›</button>
+      <div class="row"><div>跨窗连枝<p>相邻窗口间会长出藤蔓</p></div><button class="switch" role="switch" data-garden="bridges" aria-label="跨窗连枝"></button></div>
+      <div class="row"><div>引来蝴蝶<p>暂时离开键鼠后出现</p></div><button class="switch" role="switch" data-garden="butterflies" aria-label="引来蝴蝶"></button></div>
+      <div class="row"><div>伙伴逛花园<p id="visitHint"></p></div><button class="switch" role="switch" data-garden="visits" aria-label="伙伴逛花园"></button></div>
+      <div class="row"><label for="gardenIdle">闲置多久后出发</label><select id="gardenIdle"><option value="10">10 秒</option><option value="30">30 秒</option><option value="60">1 分钟</option><option value="180">3 分钟</option></select></div>
+    </section>
+  </section>
 </main>
+<dialog id="gardenRules" aria-label="按应用选植物">
+  <div class="row"><h2>按应用选植物</h2><button class="round cancel" data-icon="close" aria-label="完成"></button></div>
+  <p>输入应用名，或从已打开的应用中选择。选「不种植」可让该应用保持整洁。</p>
+  <form><input id="appName" aria-label="应用名" list="gardenApps" placeholder="例如 Chrome" maxlength="72" required autocomplete="off">
+    <datalist id="gardenApps"></datalist><select id="appPlant" aria-label="指定植物"></select><button class="primary">添加</button></form>
+  <p id="ruleError" role="alert"></p>
+  <div id="ruleList"></div>
+  <p>PDF 规则优先于普通应用规则。窗口标题仅在本机用于判断 .pdf，不截图、不保存标题。</p>
+</dialog>
 <dialog id="box" aria-labelledby="boxTitle">
   <div class="row"><h2 id="boxTitle"><i data-icon="box"></i>桌面玩具盒</h2><button class="round cancel" data-icon="close" aria-label="关闭"></button></div>
   <p id="toyHelp">拖到桌面再松手，或点一下扔出去。</p>

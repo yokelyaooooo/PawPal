@@ -110,6 +110,7 @@ class Stage {
     this.sound.play().catch(()=>{})
   }
   event(name){
+    if(name!=='clear')this.gardenVisit=null
     const now=performance.now()
     if(name==='typing'){
       if(!this.flags.quiet&&!this.gestures.press&&!this.pointer?.play&&this.settings.bindings.typing!=='none')this.motion.type(now)
@@ -136,6 +137,7 @@ class Stage {
     if(act)this.action(act)
   }
   point(p) {
+    this.gardenVisit=null
     const now=performance.now()
     if(!!p.play!==!!this.pointer?.play){
       this.gestures.reset();this.flags.drag=false;this.trail=[];this.motion.act=null
@@ -177,6 +179,7 @@ class Stage {
     this.live=true
   }
   reset() {
+    this.gardenVisit=null
     this.moments?.reset()
     this.gestures.reset();this.flags.drag=false;this.flags.busy=false;this.pointer=null
     this.trail=[];this.pos=null;this.ball=null
@@ -259,6 +262,8 @@ class Stage {
       f={name:u<duration?d.name:'sit',phase:u/duration,t:d.time/1000,drag:false,flip:false}
       now=d.time
     }
+    const visit=!preview&&p&&!p.play&&!this.gestures.press&&!flags.quiet&&!flags.busy&&
+      !this.motion.act&&now>=this.motion.typingUntil&&s.garden.enabled&&s.garden.visits&&this.gardenVisit
     const play=f.name==='yarn'&&!f.drag
     f.renderSize=preview?Math.min(w*.50,h*.576):s.size
     const pushing=f.name==='push'
@@ -293,6 +298,17 @@ class Stage {
       f.play=true
       x=clampX(p.x+this.followSide*size*.49)
       y=clampY(p.y-size*.32)
+    }
+    if(visit){
+      const elapsed=now-visit.at,cycle=elapsed%8800
+      x=clampX(visit.x+size*.5*Math.sin(elapsed*.00071))
+      y=clampY(visit.y)
+      const dx=x-(this.pos?.x??x),far=Math.hypot(dx,y-(this.pos?.y??y))>size*.36
+      const act=visit.flutter?'wave':'pat'
+      f.name=far?'run':cycle>=2400&&cycle<2400+Paw.duration[act]?act:'walk'
+      if(f.name==='walk'&&Math.abs(dx)<size*.027)f.name='sit'
+      f.phase=f.name===act?(cycle-2400)/Paw.duration[act]:elapsed/900%1
+      f.flip=dx<0
     }
     if(pushing){
       f.pushYaw=f.drag?this.pushDirection?.value??1.26:1.26
@@ -354,7 +370,7 @@ class Stage {
       }else f.catchPhase=.304+since/540
       f.lookX=f.flip?-.76:.76;f.lookY=.65
     }else this.ball=null
-    const rate=pushing&&f.drag?74:play?11:pin?Math.max(23+s.speed*2,44*pin):preview?12+s.speed*2:14+s.speed*3.35
+    const rate=visit?5:pushing&&f.drag?74:play?11:pin?Math.max(23+s.speed*2,44*pin):preview?12+s.speed*2:14+s.speed*3.35
     const pos=this.pos
     pos.x=this.x.step(x,rate,seconds)
     pos.y=this.y.step(y,rate,seconds)
@@ -382,6 +398,7 @@ class Stage {
       f.lookY=Paw.clamp((p.y-pos.y)/size*2,-1,1)
     }
     if(pushing){f.lookX=0;f.lookY=.31}
+    if(visit){f.lookX=.64*Math.sin(f.t*1.5);f.lookY=visit.flutter?-.58:.52}
     if(attack){f.lookX=chosen.side*.8;f.lookY=Paw.clamp(f.target.y/110,-1,1)}
     if(this.changed && this.previous!==f.name)this.changed(f.name)
     this.previous=f.name
@@ -393,7 +410,7 @@ class Stage {
       c.restore()
     }
     if(!preview){
-      const opacity=Paw.visibility(s,now-this.motion.moved,this.flags.drag,!!p.play||!!this.motion.act||this.flags.busy&&s.bindings.busy!=='none'||now<this.motion.typingUntil)
+      const opacity=Paw.visibility(s,now-this.motion.moved,this.flags.drag,!!visit||!!p.play||!!this.motion.act||this.flags.busy&&s.bindings.busy!=='none'||now<this.motion.typingUntil)
       if(this.opacity!==opacity){
         this.canvas.style.opacity=this.marker.style.opacity=opacity
         this.opacity=opacity

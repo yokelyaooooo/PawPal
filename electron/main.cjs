@@ -9,7 +9,7 @@ const Paw=require('../src/core.js')
 const root=path.resolve(__dirname,'..'), mac=process.platform==='darwin'
 const icon=path.join(root,'assets/icon.png')
 const prefsFile=()=>path.join(app.getPath('userData'),'preferences.json')
-let panel,overlay,tray,toys,settings,child,saveJob,shortcut,helperReady=false,quitting=false
+let garden,panel,overlay,tray,toys,settings,child,saveJob,shortcut,helperReady=false,quitting=false
 let loading=false,active=false,ready=false,displayKey='',last,locked=false,watchId,lastMove=0
 let retryJob,retries=0,stableJob
 const retryDelays=[750,2000,5000]
@@ -24,7 +24,7 @@ else {
   app.on('second-instance',open)
   app.on('activate',open)
   app.on('before-quit',()=>{
-    quitting=true; clearTimeout(watchId);toys?.dismiss()
+    quitting=true;clearTimeout(watchId);garden?.stop();toys?.dismiss()
     globalShortcut.unregisterAll()
     stopHelper()
     if(saveJob)write()
@@ -70,7 +70,7 @@ function save(value,fromPanel=false){
   if(!fromPanel)send(panel,'settings',settings)
   send(overlay,'settings',settings)
   setQuiet()
-  if(settings.pet!==prev.pet||settings.names[settings.pet]!==prev.names[settings.pet]||prev.enabled!==settings.enabled||prev.sound!==settings.sound||prev.shortcut!==settings.shortcut||prev.autoFade!==settings.autoFade||prev.toyPass!==settings.toyPass)menu()
+  if(settings.garden.enabled!==prev.garden.enabled||settings.pet!==prev.pet||settings.names[settings.pet]!==prev.names[settings.pet]||prev.enabled!==settings.enabled||prev.sound!==settings.sound||prev.shortcut!==settings.shortcut||prev.autoFade!==settings.autoFade||prev.toyPass!==settings.toyPass)menu()
   clearTimeout(saveJob);saveJob=setTimeout(write,240)
 }
 function toggle(){save({...settings,enabled:!settings.enabled})}
@@ -99,6 +99,7 @@ function menu(){
   const items=[
     {label:'打开 PawPal',click:open},
     {label:settings.enabled?'暂停跟随':'恢复跟随',accelerator:shortcut?key:undefined,registerAccelerator:false,click:toggle},
+    {label:'窗台花园',type:'checkbox',checked:settings.garden.enabled,click:()=>save({...settings,garden:{...settings.garden,enabled:!settings.garden.enabled}})},
     {label:'选择伙伴',submenu:Object.keys(Paw.species).map(pet=>({
       label:settings.names[pet].replaceAll('&','&&')+' · '+Paw.species[pet][1],type:'radio',checked:settings.pet===pet,click:()=>save({...settings,pet})
     }))},
@@ -218,6 +219,7 @@ function setQuiet(){
   const quiet=settings.quiet&&timer.focusing
   if(quiet&&toys?.exists())toys.dismiss()
   send(overlay,'quiet',quiet)
+  garden?.sync(quiet||locked)
 }
 function clockState(now=Date.now()){
   return {...timer,focusMinutes:settings.focusMinutes,today:Paw.focusToday(settings.today,now)}
@@ -267,6 +269,7 @@ function tick(cmd,minutes,now=Date.now()){
   send(panel,'timer',clockState(now))
 }
 function updateClock(){
+  garden.clock()
   const now=Date.now()
   if(timer.state==='running')tick(null,null,now)
   const day=new Date(now).toDateString()
@@ -311,15 +314,16 @@ function start(){
   overlay.setAlwaysOnTop(true,'screen-saver')
   toys=require('./toys.cjs')({panel,overlay,webPreferences,send,test,passThrough:()=>settings.toyPass,canPlay:()=>
     !settings.enabled||locked?'先开启桌面跟随，再放出玩具':settings.quiet&&timer.focusing?'伙伴正在安静陪伴，稍后再玩吧':''})
+  garden=require('./garden.cjs')({panel,overlay,webPreferences,send,test,settings:()=>settings,canVisit:()=>active&&!loading&&!toys.target()})
   if(mac)overlay.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true})
   overlay.webContents.on('did-finish-load',()=>{
     send(overlay,'settings',settings);setQuiet();ready=true;last=null
   })
   overlay.webContents.on('render-process-gone',()=>{ready=false;hidePet();if(!quitting)overlay.reload()})
-  for(const ev of ['display-metrics-changed','display-removed','display-added'])screen.on(ev,()=>{last=null;displayKey='';toys.dismiss()})
-  for(const ev of ['lock-screen','suspend'])powerMonitor.on(ev,()=>{locked=true;toys.dismiss();hidePet();stopHelper()})
+  for(const ev of ['display-metrics-changed','display-removed','display-added'])screen.on(ev,()=>{last=null;displayKey='';toys.dismiss();garden.clear()})
+  for(const ev of ['lock-screen','suspend'])powerMonitor.on(ev,()=>{locked=true;garden.stop();toys.dismiss();hidePet();stopHelper()})
   for(const ev of ['unlock-screen','resume'])powerMonitor.on(ev,()=>{
-    locked=false;water.reset(Date.now(),settings.water);startHelper()
+    locked=false;setQuiet();water.reset(Date.now(),settings.water);startHelper()
   })
   ipcMain.handle('init',()=>({settings,timer:clockState(),health:health(),version:app.getVersion()}))
   let saving=false

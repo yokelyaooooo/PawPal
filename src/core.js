@@ -30,14 +30,37 @@ const Paw = (() => {
   const trails = {none:'无',paw:'爪印',star:'星星',heart:'爱心',flower:'花瓣'}
   const pointers={dot:"金豆",paw:"肉垫",fish:"小鱼",yarn:"线球",butterfly:"蝴蝶",none:"系统"}
   const colors={honey:"#ffbc23",berry:"#ff647f",mint:"#33ceab",sky:"#54aaff",lilac:"#ad88fa"}
+  const plants={sakura:'樱花',daisy:'雏菊',ivy:'常春藤',sun:'向日葵',lavender:'薰衣草',tulip:'郁金香'}
+  function gardenSettings(value={}){
+    const g=value||{}
+    const out={enabled:false,flower:'sakura',density:2,idle:30,bridges:true,butterflies:true,visits:true,daily:true,
+      rules:[{app:'VS Code',plant:'ivy'},{app:'PDF',plant:'daisy'}]}
+    for(const key of ['enabled','bridges','butterflies','visits','daily']){
+      if(typeof g[key]==='boolean')out[key]=g[key]
+    }
+    if(typeof g.flower==='string'&&Object.hasOwn(plants,g.flower))out.flower=g.flower
+    if([1,2,3].includes(g.density))out.density=g.density
+    if([10,30,60,180].includes(g.idle))out.idle=g.idle
+    if(Array.isArray(g.rules)){
+      const unique=new Map()
+      for(const r of g.rules.slice(0,48)){
+        if(typeof r?.app!=='string'||typeof r.plant!=='string'||!(Object.hasOwn(plants,r.plant)||r.plant==='none'))continue
+        const app=r.app.trim().replace(/\.(exe|app)$/i,'')
+        if(!app||app.length>72||/[\\/\x00-\x1f]/.test(app))continue
+        unique.set(app.toLowerCase(),{app,plant:r.plant})
+      }
+      out.rules=Array.from(unique.values())
+    }
+    return out
+  }
   const ranges = {pointerSize:[8,32],size:[32,128], gap:[8,100], speed:[1,10], rest:[3,120], volume:[0,100],opacity:[20,100]}
   const defaults = {outfits:outfits(),pet:'coal',enabled:true,pointer:"dot",pointerSize:14,color:"honey",impact:true, size:72,gap:36,speed:6,trail:'none',rest:10,
     sound:false,volume:45,scene:4, names:Object.fromEntries(Object.entries(species).map(([k,[v]])=>[k,v])),
-    bindings,toyPass:true,shortcut:false,quiet:true,ambient:true,autoFade:false,opacity:100,water:0,focusMinutes:25,today:null}
+    bindings,toyPass:true,shortcut:false,quiet:true,ambient:true,autoFade:false,opacity:100,water:0,focusMinutes:25,today:null,garden:gardenSettings()}
   const clamp = (x,a,b)=>Math.max(a, Math.min(b,x))
   function clean(input) {
     const obj = input || {}
-    const out = {...defaults,outfits:outfits(), names:{...defaults.names},bindings:{...bindings}}
+    const out = {...defaults,outfits:outfits(), names:{...defaults.names},bindings:{...bindings},garden:gardenSettings(obj.garden)}
     for(const [key,choices] of Object.entries({pet:species,trail:trails,pointer:pointers,color:colors})) {
       if(typeof obj[key] === 'string' && Object.hasOwn(choices,obj[key])) out[key]=obj[key]
     }
@@ -258,6 +281,6 @@ const Paw = (() => {
       return false
     }
   }
-  return {groups,sheep,hoods,coats,pointers,colors,species, acts, duration, labels, bindings, trails, defaults, ranges, clean, clamp, Gestures, Motion, Timer,WaterReminder,focusToday,Yarn,Moments,visibility}
+  return {groups,sheep,hoods,coats,pointers,colors,species,acts,duration,labels,bindings,trails,defaults,ranges,clean,clamp,Gestures,Motion,Timer,WaterReminder,focusToday,Yarn,Moments,visibility,plants,gardenSettings}
 })()
 if(typeof module!=='undefined') module.exports=Paw
