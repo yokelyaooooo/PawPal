@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..'), mac=process.platform==='darwin'
 const icon=path.join(root,'assets/icon.png')
 const prefsFile=()=>path.join(app.getPath('userData'),'preferences.json')
 let garden,panel,overlay,tray,toys,settings,child,saveJob,shortcut,helperReady=false,quitting=false
-let loading=false,active=false,ready=false,displayBounds,last,locked=false,watchId,lastMove=0
+let loading=false,active=false,ready=false,displayBounds,overlayOrigin,last,locked=false,watchId,lastMove=0
 let retryJob,retries=0,stableJob
 const retryDelays=[750,2000,5000]
 const timer=new Paw.Timer(), water=new Paw.WaterReminder()
@@ -132,6 +132,7 @@ function startHelper(){
     if(name==='typing'){
       if(test||settings.bindings.typing==='none'||locked||!settings.enabled||toys.target()||
          (settings.quiet&&timer.focusing))return
+      samplePointer()
       if(active)send(overlay,'event',name)
       else if(panel.isVisible()&&panel.isFocused())send(panel,'event',name)
       return
@@ -143,7 +144,7 @@ function startHelper(){
     }
     if(!['volume','left','right','up','middle','wheel'].includes(name))return
     if(toys.input(name))return
-    if(name==='left')garden.pointerDown()
+    if(name==='left'||name==='up')garden.input(name)
     // Sample in display points before dispatch so a fast click between polls
     // uses the new hotspot and monitor. Keep just one polling timer.
     if(['left','right','middle','up'].includes(name))samplePointer()
@@ -180,6 +181,7 @@ function samplePointer(){
   let delay=120
   if(settings.enabled&&!locked&&ready&&!test){
     const pos=toys.target()||screen.getCursorScreenPoint()
+    if(!pos.play&&last&&(last.x!==pos.x||last.y!==pos.y))garden.pointerMoved()
     const b=!pos.play&&panel.isFocused()&&panel.isVisible()&&!panel.isMinimized()?panel.getBounds():null
     const overPanel=b&&pos.x>=b.x&&pos.x<b.x+b.width&&pos.y>=b.y&&pos.y<b.y+b.height
     if(overPanel) {hidePet();delay=55}
@@ -197,8 +199,9 @@ function samplePointer(){
           // Keep Windows from classifying the overlay as a fullscreen app.
           overlay.setBounds({...bounds,height:bounds.height-1},false)
           overlay.setIgnoreMouseEvents(true)
+          overlayOrigin=overlay.getContentBounds()
         }
-        send(overlay,'point',{x:pos.x-bounds.x,y:pos.y-bounds.y,play:pos.play,token:pos.token})
+        send(overlay,'point',{x:pos.x-overlayOrigin.x,y:pos.y-overlayOrigin.y,play:pos.play,token:pos.token})
         const showing=!active
         if(showing) {
           overlay.showInactive()
@@ -327,6 +330,7 @@ function start(){
     type:mac?'panel':undefined,webPreferences:{...webPreferences,backgroundThrottling:false}
   })
   overlay.setIgnoreMouseEvents(true)
+  overlay.on('move',()=>{overlayOrigin=overlay.getContentBounds();last=null})
   overlay.setAlwaysOnTop(true,'screen-saver')
   toys=require('./toys.cjs')({panel,overlay,webPreferences,send,test,passThrough:()=>settings.toyPass,canPlay:()=>
     !settings.enabled||locked?'先开启桌面跟随，再放出玩具':settings.quiet&&timer.focusing?'伙伴正在安静陪伴，稍后再玩吧':''})

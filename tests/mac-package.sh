@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(node -p 'require("./package.json").version')
+{ cat native/Activity.swift; echo; cat tests/mac-activity.swift; } | xcrun swift -
 for arch in arm64 x64; do
   image="release/PawPal-$version-mac-$arch.dmg"
   hdiutil verify "$image"
@@ -25,6 +26,9 @@ for arch in arm64 x64; do
   lipo "$installed/Contents/Resources/PawInput" -verify_arch arm64 x86_64
   codesign --verify --deep --strict "$vol/PawPal.app"
   codesign --verify --deep --strict "$installed"
+  if [[ "$arch" = x64 ]]; then
+    node tests/mac-garden.cjs "$installed/Contents/Resources/PawInput"
+  fi
   hdiutil detach "$vol"
   trap - EXIT
   # Only remove the temporary copy and its two empty parent directories.

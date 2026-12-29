@@ -134,7 +134,11 @@ class Stage {
       return
     }
     const act=this.settings.bindings[name]
-    if(act)this.action(act)
+    if(act&&act!=='none'){
+      const previous=this.motion.act
+      this.action(act)
+      if(this.motion.act&&this.motion.act!==previous)this.motion.act.source=name
+    }
   }
   point(p) {
     this.gardenVisit=null

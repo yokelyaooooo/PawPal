@@ -463,6 +463,30 @@ test('existing profiles get click-through toys and keyboard activity with indepe
   assert.equal(clean({...migrated,toyPass:false}).toyPass,false)
   assert.equal(clean({...migrated,toyPass:0}).toyPass,true)
 })
+test('trackpad jitter, editor focus taps and scroll inertia do not swallow short typing bursts',()=>{
+  const m=new Motion()
+  const at=t=>m.frame(t,defaults).name
+  m.move({x:0,y:0},10)
+  m.type(20)
+  for(let i=1;i<=5;i++){
+    m.move({x:i,y:0},20+i*35)
+    assert.equal(at(22+i*35),'typing')
+  }
+  m.move({x:6,y:0},200)
+  assert.equal(at(210),'walk')
+  m.action('left',300)
+  m.type(321)
+  assert.equal(at(453),'left')
+  assert.equal(at(1240),'typing')
+  assert.equal(at(1400),'sit')
+  m.action('roll',1550)
+  m.act.source='wheel'
+  m.type(1680)
+  assert.equal(at(1700),'typing')
+  m.action('roll',1800)
+  m.type(1900)
+  assert.equal(at(1950),'roll')
+})
 test('keyboard activity extends typing, yields to the mouse, respects focus and expires',()=>{
   const m=new Motion()
   const at=(t,flags={},s=defaults)=>m.frame(t,s,flags).name

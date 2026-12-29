@@ -15,7 +15,7 @@ const GardenSurface=(()=>{
     position(canvas,x,y);size(canvas,w,h)
     parent.append(canvas)
     const c=canvas.getContext('2d')
-    c.scale(scale,scale)
+    c.scale(canvas.width/w,canvas.height/h)
     return {canvas,c,x,y,w,h}
   }
   function prune(items,active){
@@ -35,7 +35,7 @@ const GardenSurface=(()=>{
     bed.canvas.style.zIndex=order
     // Moving a mature plant on an unclipped window only needs a translation.
     const geometry=model.line?[model.line[2]-model.line[0],model.line[3]-model.line[1]]:
-      [model.down,model.height,model.seeds.map(px=>px-x)]
+      [model.down,model.height,model.width,model.x-x,model.slots,model.count,model.seeds.map(px=>px-x)]
     const key=JSON.stringify([model.born,model.plant,frame.density,geometry,reduced.matches,
       model.blockers.map(b=>[b.x-x,b.y-y,b.width,b.height])])
     bed.dirty||=key!==bed.key
@@ -129,9 +129,11 @@ const GardenSurface=(()=>{
     position(host,area.x,area.y);size(host,area.width,area.height)
     const visible=new Set(),wings=new Set()
     for(const [i,p] of plots.entries()){
-      const x=p.seeds[0]-44,y=p.root-(p.down?15:55)
+      const left=p.slots[0]===0?p.x:p.seeds[0]
+      const right=p.slots.at(-1)===p.count-1?p.x+p.width:p.seeds.at(-1)
+      const x=left-44,y=p.root-(p.down?15:55)
       visible.add(p.id)
-      flowers(p.id,p,x,y,p.seeds.at(-1)-x+46,p.down?141:181,-i)
+      flowers(p.id,p,x,y,right-x+46,p.down?150:190,-i)
       if(frame.butterflies&&i<(frame.eco?1:3)){wings.add(p.id);flight(p,i)}
     }
     for(const b of links){

@@ -149,10 +149,15 @@ const Paw = (() => {
   }
   class Motion {
     constructor(){this.reset(0)}
-    reset(now){this.typingUntil=-Infinity;this.act=null; this.moved=now;this.idle=now;this.speed=0;this.last=null;this.flip=false}
+    reset(now){this.typingUntil=-Infinity;this.typeOrigin=null;this.act=null; this.moved=now;this.idle=now;this.speed=0;this.last=null;this.flip=false}
     type(now){
-      if(this.act&&['sleep','wake'].includes(this.act.name))this.act=null
-      this.typingUntil=now+790
+      if(this.act&&(['sleep','wake'].includes(this.act.name)||this.act.source==='wheel'))this.act=null
+      // A click to focus an editor should finish its paw tap, then leave
+      // enough time for even a single keystroke to show both paws typing.
+      const afterTap=['left','right','both'].includes(this.act?.name)?
+        this.act.at+this.act.approach+duration[this.act.name]+460:0
+      this.typingUntil=Math.max(now+790,afterTap)
+      this.typeOrigin=this.last
       this.idle=now
     }
     action(name,now){
@@ -164,6 +169,11 @@ const Paw = (() => {
     move(p,now) {
       const dist=this.last?Math.hypot(p.x-this.last.x,p.y-this.last.y):0
       if(dist>0) {
+        const origin=this.typeOrigin
+        if(now<this.typingUntil&&origin&&Math.hypot(p.x-origin.x,p.y-origin.y)<=5){
+          this.last={...p}
+          return
+        }
         this.typingUntil=-Infinity
         if(now-this.idle>this.rest && !this.act) this.action('wake',now)
         if(this.act?.name==='sleep') this.act=null

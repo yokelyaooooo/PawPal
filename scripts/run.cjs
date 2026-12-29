@@ -26,8 +26,9 @@ if(process.platform==='win32'){
       '/resource:'+path.join(root,'build','meadow.png')+',meadow.png',path.join(root,'build','Setup.cs')])
   }
 } else if(process.platform==='darwin'){
+  fs.copyFileSync(path.join(root,'native/Mouse.swift'),path.join(root,'.generated/main.swift'))
   for(const arch of ['x86_64','arm64']){
-    run('xcrun',['swiftc','-swift-version','5','-O','-target',arch+'-apple-macosx12.0','native/Mouse.swift','-o','.generated/'+arch])
+    run('xcrun',['swiftc','-swift-version','5','-O','-target',arch+'-apple-macosx12.0','native/Activity.swift','.generated/main.swift','-o','.generated/'+arch])
   }
   run('xcrun',['lipo','-create','.generated/arm64','.generated/x86_64','-output','.generated/PawInput'])
   run('codesign',['--force','--sign','-','.generated/PawInput'])

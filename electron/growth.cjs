@@ -8,7 +8,7 @@ function link(a,b){
   const [l,r]=a.x<b.x?[a,b]:[b,a]
   const gap=r.x-l.x-l.width
   if(gap>=-6&&gap<=114&&Math.abs(l.root-r.root)<120)
-    return [l.x+l.width-16,l.root,r.x+16,r.root]
+    return [l.x+l.width-14,l.root,r.x+14,r.root]
   const [u,d]=a.y<b.y?[a,b]:[b,a]
   const dy=d.y-u.y-u.height,x=Math.max(u.x,d.x)+22
   if(dy>=-6&&dy<=100&&x<Math.min(u.x+u.width,d.x+d.width)-12)
@@ -22,23 +22,26 @@ function scene(windows,bounds,panel,g){
     if(!hits(bounds,w))continue
     const rect=local(w)
     const {x,y,width,height}=rect
-    const root=Math.max(2,y+1),down=root<42
-    const blockers=covers.filter(c=>hits(c,{x,y:root-46,width,height:height+46}))
+    const root=y,down=root<42
+    const blockers=covers.filter(c=>hits(c,{x:x-18,y:root-46,width:width+36,height:height+46}))
     covers.push(rect)
-    if(root>=bounds.height-4||root>y+height-12)continue
+    if(root<0||root>=bounds.height)continue
     const inset=down&&width>410
-    const left=Math.max(12,x+(inset?118:14)),right=Math.min(x+width-(inset?175:14),bounds.width-12)
+    // Place flowers in window-local coordinates before clipping. A monitor
+    // edge or a window in front must never redistribute flowers or vines.
+    const left=inset?118:14,right=width-(inset?175:14)
     const open=(px,py)=>!blockers.some(c=>inside(c,px,py))
-    const seeds=[]
+    const seeds=[],slots=[]
     const count=Math.max(2,Math.ceil((right-left)/[0,175,124,88][g.density]))
     for(let i=0;i<count&&right-left>=10;i++){
-      const px=Math.round(left+(right-left)*i/(count-1))
+      const px=x+Math.round(left+(right-left)*i/(count-1))
+      if(px< -44||px>bounds.width+44)continue
       // On a maximized window keep the title and traffic lights clear.
       if(down&&i>0&&i<count-1&&(px<x+145||px>x+width-162||i%2===1))continue
-      if(open(px,root)&&open(px,root+(down?5:-4)))seeds.push(px)
+      if(open(px,root)&&open(px,root+(down?5:-4))){seeds.push(px);slots.push(i)}
     }
     if(!seeds.length)continue
-    plots.push({...rect,root,down,seeds,blockers,id:w.id,plant:w.plant,born:w.born})
+    plots.push({...rect,root,down,seeds,slots,count,blockers,id:w.id,plant:w.plant,born:w.born})
   }
   if(g.bridges)for(let i=0;i<plots.length;i++){
     for(const b of plots.slice(i+1)){

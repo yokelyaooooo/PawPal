@@ -77,12 +77,30 @@ const Flora=(()=>{
   }
   function vine(c,x,y,dir,len,t){
     c.save();c.translate(x,y);c.scale(dir,1)
-    const wind=1.7*sin(t*1.8+x)
-    curve(c,[0,0,12,len*.32,-6,len*.6,wind+3,len],'#488a62',1.85)
+    const wind=1.7*sin(t*1.8+dir)
+    curve(c,[0,0,5,len*.32,-4,len*.6,wind+2,len],'#488a62',1.85)
     for(let i=1;i<=len/10;i++)leaf(c,2+sin(i*1.4)*2,10*i,(i%2?1.72:3.34)+wind*.04,(.94-i*.036)*ease((len-i*10)/7),i%3!==0)
     if(len>24){
-      curve(c,[wind+3,len,wind+11,len+9,wind-5,len+13,wind,len+4],'#639960',1.18)
+      curve(c,[wind+2,len,wind+11,len+9,wind-5,len+13,wind,len+4],'#639960',1.18)
       oval(c,wind+.6,len+4,1.65,1.65,'#9fcb76')
+    }
+    c.restore()
+  }
+  function corner(c,p,x,side,age,scale,density,t){
+    const edge=side===1?p.x:p.x+p.width
+    const span=(x-edge)*side, r=Math.min(14,span)
+    const ivy=p.plant==='ivy'
+    const len=Math.min(p.height*.64,ivy?103:48)*ease(age/1420)
+    c.save();c.translate(edge,p.root);c.scale(side,1)
+    // Turn around the rounded frame. Even when flowers are inset to clear
+    // title bar controls the hanging stem belongs on the side of the window.
+    if(span>r)curve(c,[span,0,span*.72,1,span*.45,-1,r,0],'#699a57',1.5)
+    curve(c,[r,0,r*.45,0,0,r*.45,0,r],'#488a62',1.85)
+    vine(c,0,r,1,len,t)
+    if(density>1&&len>12){
+      const y=r+Math.min(14,len*.36)
+      curve(c,[1,y,5,y+1,8,y+4,8,y+8],'#699a57',1.4)
+      vine(c,8,y+8,1,Math.min(len*.58,scale*(ivy?59:24)),t+.9)
     }
     c.restore()
   }
@@ -131,8 +149,9 @@ const Flora=(()=>{
       clip(c,p.blockers)
       const {seeds,plant,root,down}=p
       const dir=down?-1:1
-      for(const [i,x] of seeds.entries()){
-        const first=i===0,last=i===seeds.length-1,side=last?-1:1
+      for(const [index,x] of seeds.entries()){
+        const i=p.slots?.[index]??index
+        const first=i===0,last=i===(p.count??seeds.length)-1,side=last?-1:1
         const edge=(first||last)
         const age=calm?2000:now-p.born-(i%6)*61
         const grow=ease(age/910)
@@ -140,10 +159,7 @@ const Flora=(()=>{
         const bloom=ease(amount)+.14*sin(Math.PI*amount)**2
         const scale=(edge?1:.8+.12*sin(i*1.9))*grow
         if(scale<.01)continue
-        if(edge){
-          vine(c,x,root,side,Math.min(p.height*.64,(plant==='ivy'?103:48)*ease(age/1420)),t)
-          if(frame.density>1)vine(c,x+side*10,root,side,scale*(plant==='ivy'?59:25),t+.9)
-        }
+        if(edge)corner(c,p,x,side,age,scale,frame.density,t)
         if(plant==='ivy'&&down&&!edge){vine(c,x,root,1,scale*28,t);continue}
         c.save();c.translate(x,root);c.scale(1,dir)
         const h=down&&!edge?.47:.81

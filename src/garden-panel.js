@@ -154,8 +154,8 @@ const GardenPanel=(()=>{
     c.setTransform(1,0,0,1,0,0);c.drawImage(background,0,0)
     c.scale(background.width/640,background.height/470)
     const list=types(g),pick=i=>list[(offset+i)%list.length]
-    const plots=[{seeds:[68,109,228,277],plant:pick(0),root:218,height:125,width:231,born:bloom-180},
-      {seeds:[365,427,500,566],plant:pick(1),root:186,height:125,width:225,born:bloom-90}]
+    const plots=[{x:57,seeds:[68,109,228,277],plant:pick(0),root:218,height:125,width:231,born:bloom-180},
+      {x:353,seeds:[365,427,500,566],plant:pick(1),root:186,height:125,width:225,born:bloom-90}]
     const links=g.bridges?[{line:[277,218,365,186],plant:pick(1),born:bloom}]:[]
     Flora.draw(c,{plots,links,density:g.density,butterflies:g.butterflies},now,t,calm)
     if(g.visits)companion(c,animator,settings.pet,settings.outfits[settings.pet],170,168,123,t,Math.min(.065,(now-previous)/1000))

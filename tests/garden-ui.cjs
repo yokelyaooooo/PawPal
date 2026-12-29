@@ -88,6 +88,24 @@ async function run(){
   await layer.waitForFunction(()=>GardenSurface.frame.plots[0].x===32)
   assert.equal(await layer.evaluate(()=>window.plantRepaints),0)
   assert.equal(await layer.evaluate(()=>GardenSurface.frame.plots[0].plant),unchanged)
+  // Inspect the rendered canvas, including the panel's real screen offset.
+  const content=await app.evaluate(({BrowserWindow},shared)=>BrowserWindow.getAllWindows()
+    .find(w=>w.webContents.getURL().endsWith(shared?'/overlay.html':'/garden.html')).getContentBounds(),single)
+  for(const [dx,dy] of [[12.5,7.5],[16,11],[34,40]]){
+    put([{...a,x:a.x+dx,y:a.y+dy},b])
+    await layer.waitForFunction(x=>GardenSurface.frame.plots[0].x===x,20+dx)
+    const result=await layer.evaluate(()=>{
+      const node=document.querySelector('#sprouts canvas')
+      const r=node.getBoundingClientRect()
+      const c=node.getContext('2d')
+      const ink=(x,y,w,h)=>c.getImageData(x,y,w,h).data.some((v,i)=>i%4===3&&v>90)
+      return {x:r.left+44,y:r.top+55,top:ink(56,54,4,3),side:ink(42,69,7,25),paints:window.plantRepaints}
+    })
+    assert.equal(content.x+result.x,a.x+dx)
+    assert.equal(content.y+result.y,a.y+dy)
+    assert.ok(result.top&&result.side,'vine touches both the top and the side of the window')
+    assert.equal(result.paints,0)
+  }
   put([a,b])
   await layer.waitForFunction(()=>GardenSurface.frame.plots[0].x===20)
   await click('[data-garden=eco]')

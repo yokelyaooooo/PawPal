@@ -3,6 +3,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const Paw=require('../src/core.js')
 const {day,fresh,scene,visit,Garden}=require('../electron/growth.cjs')
+const {Tracking,surfaceArea}=require('../electron/tracking.cjs')
 const g=Paw.gardenSettings({enabled:true,mode:'same',flower:'ivy'})
 const screen={id:0,bounds:{x:-960,y:20,width:960,height:720}}
 const a={x:-920,y:230,width:350,height:310,id:'a'}
@@ -59,11 +60,64 @@ test('work-area offsets, foreground occlusion and panel blockers',()=>{
   assert.equal(scene([back],screen.bounds,b,g).plots.length,0)
   const frame=scene([back],screen.bounds,null,g)
   assert.equal(frame.plots.length,1)
-  assert.equal(frame.plots[0].root,211)
+  assert.equal(frame.plots[0].root,210)
   const spot=visit(frame,screen.bounds,{x:-960,y:0},76)
   assert.ok(spot.x>460&&spot.x<810&&spot.y<230&&spot.y>175)
-  assert.equal(scene([{...back,y:0}],screen.bounds,null,g).plots[0].down,true)
+  assert.equal(scene([{...back,y:0}],screen.bounds,null,g).plots.length,0)
+  assert.equal(scene([{...back,y:20}],screen.bounds,null,g).plots[0].down,true)
   assert.equal(scene([{...back,x:250}],screen.bounds,null,g).plots.length,0)
+})
+test('garden uses actual content origin and tracks window corners in logical points',()=>{
+  const work={x:-1512,y:-830,width:1512,height:808}
+  for(const y of [-864,-830,-822]){
+    const content={x:-1512,y}
+    const area=surfaceArea(work,content)
+    for(const top of [-830,-826,-742.5,-260]){
+      const win={...a,x:-1490.5,y:top,width:720}
+      const p=scene([win],work,null,g).plots[0]
+      assert.equal(p.root+area.y+content.y,win.y)
+      assert.equal(p.x+area.x+content.x,win.x)
+      assert.equal(p.x+p.width+area.x+content.x,win.x+win.width)
+    }
+  }
+})
+test('crossing a screen or hiding an end never grows a new edge vine or respaces seeds',()=>{
+  const bounds={x:0,y:0,width:990,height:720}
+  const plot=(x,block)=>scene([{...a,width:870,x}],bounds,block,g).plots[0]
+  const initial=plot(60)
+  for(const p of [plot(-281.5),plot(336.5),plot(60,{x:0,y:0,width:215,height:480})]){
+    assert.ok(p.seeds.length<initial.seeds.length)
+    assert.equal(p.count,initial.count)
+    for(const [i,seed] of p.seeds.entries())assert.equal(seed-p.x,initial.seeds[p.slots[i]]-initial.x)
+  }
+  assert.notEqual(plot(-281.5).slots[0],0)
+})
+test('moving windows accelerate before the first change, account for scan time and settle',()=>{
+  const pace=new Tracking()
+  pace.last=1000
+  assert.equal(pace.delay(1001,false,true),649)
+  pace.input('left',1015)
+  assert.equal(pace.delay(1015,false,true),0)
+  pace.last=1015
+  assert.equal(pace.delay(1023,false,false),4)
+  assert.equal(pace.delay(1023,true,false),16)
+  pace.input('drag',2200)
+  assert.equal(pace.delay(2200,false,false),0)
+  for(const t of [2260,2320,2380])pace.input('drag',t)
+  pace.last=2380
+  assert.equal(pace.delay(2380,false,false),42)
+  pace.changed(2382)
+  assert.equal(pace.delay(2382,false,false),10)
+  assert.equal(pace.delay(2398,false,false),0)
+  assert.equal(pace.input('up',2400),true)
+  assert.equal(pace.down,false)
+  assert.equal(pace.fast(2460),true)
+  assert.equal(pace.fast(2500),false)
+  pace.last=2500
+  assert.equal(pace.delay(2500,true,true),1200)
+  pace.input('moving',2501)
+  assert.equal(pace.fast(2650),true)
+  assert.equal(pace.input('settle',2660),true)
 })
 test('shuffle changes each current pick and keeps the new choice when moving',()=>{
   const random=[.9,.1,.8,.4,.2]

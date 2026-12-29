@@ -1,5 +1,5 @@
 html,body{margin:0;overflow:hidden;pointer-events:none}
-#sprouts{position:absolute;isolation:isolate;overflow:hidden;pointer-events:none}
+#sprouts{position:absolute;left:0;top:0;isolation:isolate;overflow:hidden;pointer-events:none}
 #sprouts :is(canvas,div){display:block;position:absolute;left:0;top:0;will-change:auto}
 #sprouts .flight{overflow:hidden;z-index:2}
 #sprouts .wings{transform-origin:center}

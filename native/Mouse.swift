@@ -2,8 +2,11 @@ import AppKit
 import CoreGraphics
 import CoreAudio
 
-// Global mouse events only. A separate process keeps the Electron app's events global here too.
+// Garden drag notifications and requested snapshots share a line-oriented pipe.
+let outputLock = NSLock()
 func emit(_ name: String) {
+    outputLock.lock()
+    defer { outputLock.unlock() }
     print(name)
     fflush(stdout)
 }
@@ -32,22 +35,27 @@ func pollVolume() {
     oldVolume = now
 }
 
-// Only window identifiers and geometry leave the helper.
+// During motion only enumerate visible windows. Check the full list if
+// anything disappears so minimizing a window never triggers a petal shower.
 func gardenWindows() {
     let args = CommandLine.arguments
     guard args.count >= 3, let parent = Int(args[2]) else { return }
     var known = Set<String>()
-    while readLine() != nil {
+    var visible = Set<String>()
+    while let command = readLine() {
         autoreleasepool {
-            guard let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements],
+            let fast = command == "motion"
+            let options: CGWindowListOption = fast ? [.optionOnScreenOnly, .excludeDesktopElements] : [.optionAll, .excludeDesktopElements]
+            guard let list = CGWindowListCopyWindowInfo(options,
                                                        kCGNullWindowID) as? [[String: Any]] else { return }
-            var windows = [[String: Any]]()
-            var alive = Set<String>()
+            var windows = [String]()
+            var alive = fast ? known : Set<String>()
+            var shown = Set<String>()
             for entry in list {
                 guard let pid = entry[kCGWindowOwnerPID as String] as? Int, pid != parent,
                       let number = entry[kCGWindowNumber as String] as? Int else { continue }
                 let id = "\(pid)-\(number)"
-                if known.contains(id) { alive.insert(id) }
+                if !fast && known.contains(id) { alive.insert(id) }
                 guard entry[kCGWindowLayer as String] as? Int == 0,
                       entry[kCGWindowIsOnscreen as String] as? Bool == true,
                       (entry[kCGWindowAlpha as String] as? Double ?? 1) > 0,
@@ -56,47 +64,89 @@ func gardenWindows() {
                       let width = bounds["Width"] as? Double, width >= 128,
                       let height = bounds["Height"] as? Double, height >= 82 else { continue }
                 alive.insert(id)
-                windows.append(["id":id, "x":x, "y":y, "width":width, "height":height])
+                shown.insert(id)
+                // Numeric fields only. Quartz already reports global display
+                // points, including fractional origins on scaled displays.
+                windows.append("{\"id\":\"\(id)\",\"x\":\(x),\"y\":\(y),\"width\":\(width),\"height\":\(height)}")
             }
+            if fast && !visible.isSubset(of: shown),
+               let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
+                alive = shown
+                for entry in all {
+                    guard let pid = entry[kCGWindowOwnerPID as String] as? Int,
+                          let number = entry[kCGWindowNumber as String] as? Int else { continue }
+                    let id = "\(pid)-\(number)"
+                    if known.contains(id) { alive.insert(id) }
+                }
+            }
+            visible = shown
             known = alive
-            let snapshot: [String:Any] = ["windows": windows, "alive": alive.sorted()]
-            if let data = try? JSONSerialization.data(withJSONObject:snapshot,options:[.sortedKeys]),
-               let text = String(data:data,encoding:.utf8) { emit(text) }
+            let ids = alive.sorted().map { "\"\($0)\"" }.joined(separator: ",")
+            emit("{\"windows\":[\(windows.joined(separator: ","))],\"alive\":[\(ids)]}")
         }
     }
 }
-if CommandLine.arguments.contains("--garden") {
-    gardenWindows()
-    exit(0)
-}
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
+if CommandLine.arguments.contains("--garden") {
+    if !CommandLine.arguments.contains("--watch") { gardenWindows(); exit(0) }
+    // A drag can start after a long press or while pet tracking is paused.
+    // No pointer coordinates are sent. The window server is the authority.
+    var lastDrag = -Double.infinity
+    let dragMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { event in
+        if event.type == .leftMouseUp {
+            if lastDrag.isFinite { emit("settle") }
+            lastDrag = -Double.infinity
+        } else if event.timestamp - lastDrag >= 0.065 {
+            lastDrag = event.timestamp
+            emit("drag")
+        }
+    }
+    DispatchQueue.global(qos: .userInteractive).async { gardenWindows(); exit(0) }
+    withExtendedLifetime(dragMonitor) { app.run() }
+    exit(0)
+}
+var pressed = false
+var lastScroll = -Double.infinity
+func releaseMouse() {
+    if pressed { pressed = false; emit("up") }
+}
 let monitor = NSEvent.addGlobalMonitorForEvents(matching:
         [.leftMouseDown, .leftMouseUp, .rightMouseDown, .otherMouseDown, .scrollWheel]) { event in
     switch event.type {
-    case .leftMouseDown: emit("left")
-    case .leftMouseUp: emit("up")
+    case .leftMouseDown: pressed = true; emit("left")
+    case .leftMouseUp: releaseMouse()
     case .rightMouseDown: emit("right")
     case .otherMouseDown where event.buttonNumber == 2: emit("middle")
-    case .scrollWheel: emit("wheel")
+    case .scrollWheel where event.momentumPhase.isEmpty && (event.scrollingDeltaY != 0 || event.scrollingDeltaX != 0) && event.timestamp - lastScroll > 0.08:
+        lastScroll = event.timestamp
+        emit("wheel")
     default: break
     }
 }
 guard monitor != nil else {exit(2)}
-// Query the elapsed time only. A global key monitor is never installed.
+// No global key monitor. The renderer only gets a fixed activity signal.
 let typingEnabled = CommandLine.arguments.contains("--typing")
-var lastActivity = ProcessInfo.processInfo.systemUptime
 if typingEnabled {
-    _ = Timer.scheduledTimer(withTimeInterval: 0.10, repeats: true) { _ in
+    var pulse = TypingPulse()
+    func checkActivity() {
+        let count = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
         let age = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
-        let latest = ProcessInfo.processInfo.systemUptime - age
-        if age > 0 && age < 0.25 && latest > lastActivity + 0.015 {
-            lastActivity = latest
+        if pulse.sample(count: count, age: age, now: ProcessInfo.processInfo.systemUptime) {
+            if pressed && NSEvent.pressedMouseButtons & 1 == 0 { releaseMouse() }
             emit("typing")
         }
     }
+    checkActivity()
+    let activity = Timer(timeInterval: 0.036, repeats: true) { _ in checkActivity() }
+    activity.tolerance = 0.004
+    RunLoop.main.add(activity, forMode: .common)
 }
-let timer = Timer.scheduledTimer(withTimeInterval: 0.28, repeats: true) { _ in pollVolume() }
+let timer = Timer(timeInterval: 0.28, repeats: true) { _ in
+    if pressed && NSEvent.pressedMouseButtons & 1 == 0 { releaseMouse() }
+    pollVolume()
+}
+RunLoop.main.add(timer, forMode: .common)
 DispatchQueue.global().async {
     _ = FileHandle.standardInput.readDataToEndOfFile()
     exit(0)

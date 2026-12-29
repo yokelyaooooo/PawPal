@@ -5,6 +5,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const readline=require('node:readline')
 const {Garden,day,fresh,visit}=require('./growth.cjs')
+const {Tracking,surfaceArea}=require('./tracking.cjs')
 const album=require('./album.cjs')
 
 module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisit,petVisible=()=>false}){
@@ -15,7 +16,8 @@ module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisi
   const fixture=test&&path.join(test,'garden-fixture.json')
   const layers=new Map(),garden=new Garden()
   let journal={pending:[]},lastDisk='',lastInfo='',lastVisit='',info={},running=false,paused=false
-  let proc,waiting=0,retry=0,interval,loaded=false,job,serial=0,lastGeometry='',fastUntil=0
+  let proc,waiting=false,retry=0,interval,loaded=false,job,serial=0,lastGeometry=''
+  let pace=new Tracking(),due=Infinity,flush=false,monitors=null
   let previous='',idle=false
   try{
     const j=JSON.parse(fs.readFileSync(file,'utf8'))
@@ -102,6 +104,8 @@ module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisi
     if(!layer)return
     clearTimeout(layer.hide)
     layers.delete(id)
+    layer.win.off('move',layer.realign)
+    layer.win.off('resize',layer.realign)
     if(!layer.shared){layer.win.destroy();return}
     send(overlay,'gardenFrame',null)
     if(!petVisible()&&!overlay.isDestroyed())overlay.hide()
@@ -133,24 +137,39 @@ module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisi
         win.webContents.on('render-process-gone',()=>win.destroy())
         win.loadFile(path.join(root,'src/garden.html'))
       }
+      layer.realign=()=>{
+        layer.content=null
+        previous=''
+        schedule(0)
+      }
+      layer.win.on('move',layer.realign)
+      layer.win.on('resize',layer.realign)
     }
     if(!layer.ready)return
-    frame.area={x:shared?bounds.x-display.screen.x:0,y:shared?bounds.y-display.screen.y:0,width:bounds.width,height:bounds.height}
+    // AppKit can constrain a panel away from the menu bar. Measure the
+    // content origin on screen instead of assuming the requested bounds stuck.
+    layer.content??=layer.win.getContentBounds()
+    frame.area=surfaceArea(bounds,layer.content)
     const key=JSON.stringify(frame)
     if(key===layer.key)return
     layer.key=key
     send(layer.win,'gardenFrame',frame)
     if(frame.plots.length||frame.falls.length){
       clearTimeout(layer.hide);layer.hide=null
-      if(!test&&!layer.win.isVisible())layer.win.showInactive()
+      if(!test&&!layer.win.isVisible()){
+        layer.win.showInactive()
+        if(mac)layer.realign()
+      }
     }
     if(!frame.plots.length&&!layer.hide)layer.hide=setTimeout(()=>detach(id),3300)
   }
   function clear(){
     target(null)
+    monitors=null
     previous=''
     for(const id of layers.keys())detach(id)
     garden.last.clear()
+    schedule(0)
   }
   function update(line){
     const fixtureData=test?JSON.parse(line):null
@@ -160,17 +179,17 @@ module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisi
     const seconds=fixtureData?.idle??powerMonitor.getSystemIdleTime()
     idle=seconds>=g.idle
     const visiting=idle&&g.visits&&settings().enabled&&(test||canVisit())
-    const area=visiting?overlay.getBounds():null
+    const area=visiting?overlay.getContentBounds():null
     const key=line+JSON.stringify([block,idle,area])
     if(previous===key)return
     previous=key
     const data=fixtureData||JSON.parse(line)
     data.idle=seconds
     if(line!==lastGeometry){
-      lastGeometry=line;fastUntil=Date.now()+510
-      if(!test){clearTimeout(interval);interval=setTimeout(poll,g.eco?66:33)}
+      if(lastGeometry)pace.changed(performance.now())
+      lastGeometry=line
     }
-    const displays=screen.getAllDisplays().map(d=>({id:d.id,screen:d.bounds,bounds:{...d.workArea,height:d.workArea.height-1}}))
+    const displays=monitors??=screen.getAllDisplays().map(d=>({id:d.id,screen:d.bounds,bounds:{...d.workArea,height:d.workArea.height-1}}))
     if(!mac&&!test)for(const w of data.windows){
       const {x,y,width,height}=w
       Object.assign(w,screen.screenToDipRect(null,{x,y,width,height}))
@@ -186,70 +205,81 @@ module.exports=function({panel,overlay,webPreferences,settings,send,test,canVisi
   }
   function disconnect(){
     const old=proc
-    proc=null;waiting=0
+    proc=null;waiting=flush=false
     if(old){old.stdin.end();old.kill()}
   }
   function failed(child){
     if(child!==proc)return
-    disconnect();clear();retry=Date.now()+5000
+    retry=Date.now()+5000
+    disconnect();clear()
     publish({error:true})
   }
-  function scan(){
+  function schedule(delay){
+    if(!running||waiting)return
+    const at=performance.now()+delay
+    if(at>=due)return
+    clearTimeout(interval)
+    due=at
+    interval=setTimeout(poll,delay)
+  }
+  function next(){
+    const now=performance.now()
+    schedule(flush?0:test?130:pace.delay(now,settings().garden.eco,idle))
+    flush=false
+  }
+  function poll(){
+    due=Infinity
+    if(!running)return
+    if(Date.now()<retry){schedule(retry-Date.now());return}
+    pace.last=performance.now()
     if(test){
       try{update(fs.readFileSync(fixture,'utf8'))}catch{publish({error:true})}
-      return
+      return next()
     }
-    if(Date.now()<retry)return
     if(!proc){
-      const child=proc=spawn(tool,['--garden',String(process.pid)],{windowsHide:true,stdio:['pipe','pipe','ignore']})
+      const child=proc=spawn(tool,['--garden',String(process.pid),'--watch'],{windowsHide:true,stdio:['pipe','pipe','ignore']})
       for(const stream of [child,child.stdin,child.stdout])stream.on('error',()=>failed(child))
       child.once('exit',()=>failed(child))
       readline.createInterface({input:child.stdout}).on('line',line=>{
         if(child!==proc)return
-        waiting=0
-        try{update(line)}catch{failed(child)}
+        if(['drag','settle','moving'].includes(line))return input(line)
+        clearTimeout(interval)
+        waiting=false
+        try{update(line);next()}catch{failed(child)}
       })
     }
-    if(waiting){
-      if(Date.now()-waiting>3500)failed(proc)
-      return
-    }
-    waiting=Date.now()
-    proc.stdin.write('scan\n')
+    waiting=true
+    interval=setTimeout(failed,3500,proc)
+    proc.stdin.write(pace.fast(pace.last)?'motion\n':'scan\n')
   }
   function clock(){
     if(!settings().garden.enabled)return
     if(job&&Date.now()-job.at>60000)job=null
     if(!test){rollover(Date.now());persist()}
   }
-  function poll(){
-    if(!running)return
-    scan()
-    const eco=settings().garden.eco
-    const delay=Date.now()<fastUntil?(eco?66:33):idle?(eco?1200:650):(eco?380:195)
-    interval=setTimeout(poll,test?130:delay)
-  }
-  function pointerDown(){
+  function input(name){
     if(!running||test)return
-    // Sample promptly at the start of a possible title-bar drag. Only a
-    // geometry change sustains the higher rate.
-    clearTimeout(interval)
-    interval=setTimeout(poll,settings().garden.eco?75:42)
+    const now=performance.now()
+    const final=pace.input(name,now)
+    if(waiting){flush||=final;return}
+    schedule(final?0:pace.delay(now,settings().garden.eco,idle))
   }
+  function pointerMoved(){if(pace.down)input('drag')}
   function sync(stop=false){
     paused=stop
     previous=''
     const enabled=settings().garden.enabled
     const should=enabled&&!paused
     if(!should){
-      clearTimeout(interval);running=false;disconnect();clear()
+      clearTimeout(interval);due=Infinity;running=false;disconnect();clear()
+      pace=new Tracking()
       lastGeometry=''
       publish({paused:enabled})
     }else{
       if(!running){running=true;retry=0;clock()}
-      clearTimeout(interval)
-      poll()
+      if(waiting)flush=true
+      else schedule(0)
     }
   }
-  return {sync,clock,clear,pointerDown,sharing:()=>[...layers.values()].some(l=>l.shared),stop:()=>sync(true)}
+  return {sync,clock,clear,input,pointerMoved,sharing:()=>[...layers.values()].some(l=>l.shared),stop:()=>sync(true)}
 }

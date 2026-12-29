@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
+using System.Windows.Forms;
 
 // Runs in a separate, opt-in process. One line of stdin requests one snapshot.
 // Never export the title, file name, document contents, or executable path.
@@ -22,9 +24,27 @@ static class GardenWindows {
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w,int code,out Rect rect,int bytes);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w,int code,out int value,int bytes);
 
+    // Only the system's move/resize start and end notifications. These also
+    // work when the pet's mouse component is stopped or the keyboard moves a window.
+    delegate void EventCallback(IntPtr hook,uint code,IntPtr hwnd,int obj,int child,uint thread,uint time);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min,uint max,IntPtr module,
+        EventCallback callback,uint pid,uint thread,uint flags);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+    static readonly EventCallback changed=delegate(IntPtr hook,uint code,IntPtr hwnd,int obj,int child,uint thread,uint time){
+        Console.WriteLine(code==10?"moving":"settle");
+    };
     public static void Run(){
         try{SetProcessDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){}
         Console.OutputEncoding=new UTF8Encoding(false);
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"--watch")<0){ReadRequests();return;}
+        IntPtr hook=SetWinEventHook(10,11,IntPtr.Zero,changed,0,0,0);
+        if(hook==IntPtr.Zero){ReadRequests();return;}
+        var reader=new Thread(delegate(){ReadRequests();Environment.Exit(0);});
+        reader.IsBackground=true;
+        reader.Start();
+        try{Application.Run();}finally{UnhookWinEvent(hook);}
+    }
+    static void ReadRequests(){
         var json=new StringBuilder(2048);
         var cls=new StringBuilder(128);
         int owner;
