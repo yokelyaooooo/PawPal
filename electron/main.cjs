@@ -143,6 +143,7 @@ function startHelper(){
     }
     if(!['volume','left','right','up','middle','wheel'].includes(name))return
     if(toys.input(name))return
+    if(name==='left')garden.pointerDown()
     // Sample in display points before dispatch so a fast click between polls
     // uses the new hotspot and monitor. Keep just one polling timer.
     if(['left','right','middle','up'].includes(name))samplePointer()
@@ -172,7 +173,7 @@ function stopHelper(){
 function hidePet(){
   if(!active)return
   active=false;last=null
-  overlay.hide()
+  if(!garden?.sharing())overlay.hide()
   send(overlay,'reset')
 }
 function samplePointer(){
@@ -314,12 +315,13 @@ function start(){
   overlay.setAlwaysOnTop(true,'screen-saver')
   toys=require('./toys.cjs')({panel,overlay,webPreferences,send,test,passThrough:()=>settings.toyPass,canPlay:()=>
     !settings.enabled||locked?'先开启桌面跟随，再放出玩具':settings.quiet&&timer.focusing?'伙伴正在安静陪伴，稍后再玩吧':''})
-  garden=require('./garden.cjs')({panel,overlay,webPreferences,send,test,settings:()=>settings,canVisit:()=>active&&!loading&&!toys.target()})
+  garden=require('./garden.cjs')({panel,overlay,webPreferences,send,test,settings:()=>settings,
+    petVisible:()=>active,canVisit:()=>active&&!loading&&!toys.target()})
   if(mac)overlay.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true})
   overlay.webContents.on('did-finish-load',()=>{
     send(overlay,'settings',settings);setQuiet();ready=true;last=null
   })
-  overlay.webContents.on('render-process-gone',()=>{ready=false;hidePet();if(!quitting)overlay.reload()})
+  overlay.webContents.on('render-process-gone',()=>{ready=false;garden.clear();hidePet();if(!quitting)overlay.reload()})
   for(const ev of ['display-metrics-changed','display-removed','display-added'])screen.on(ev,()=>{last=null;displayKey='';toys.dismiss();garden.clear()})
   for(const ev of ['lock-screen','suspend'])powerMonitor.on(ev,()=>{locked=true;garden.stop();toys.dismiss();hidePet();stopHelper()})
   for(const ev of ['unlock-screen','resume'])powerMonitor.on(ev,()=>{

@@ -13,36 +13,48 @@ main:has(#garden:not([hidden]))>.left{visibility:hidden;grid-area:1/1}
 .gardenJournal .primary svg{color:inherit;width:18px}
 .gardenInline{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
 #garden .switch[aria-checked=true]{background:#55a473}
-#garden select,#gardenRules select{background:var(--well,#f6f5f1);padding:6px 10px;border-radius:10px;font-size:14px}
-#garden p,#gardenRules p{font-size:13px;color:var(--dim);margin-top:3px;line-height:1.5}
+
+#garden select{background:var(--well,#f5f5f0);padding:6px 12px;border-radius:10px;font-size:14px;min-width:90px}
+#garden p{font-size:13px;color:var(--dim);margin-top:3px;line-height:1.45}
 #garden #gardenStats{font-size:14px;margin:0}
-.plantBlock{border-top:1px solid var(--line);padding-top:12px}
-#plantPicker{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-#plantPicker button{display:flex;flex-direction:column;gap:2px;border-radius:15px;font-size:13px;padding:6px 0 9px;background:var(--well,#f8f8f4)}
-#plantPicker canvas{width:50px;height:45px}
+#garden .gardenControls{padding-block:17px;gap:7px}
+.meadow .gardenPill{display:flex;align-items:center;gap:6px}
+.gardenPill svg{width:17px;height:17px;color:#469568}
+.gardenJournal{background:linear-gradient(115deg,#fffdf6 0%,white 70%)}
+.plantBlock{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#gardenMode{background:var(--well,#f4f3ed);padding:4px;border-radius:14px;display:flex}
+#gardenMode button{flex:1;border-radius:11px;height:35px;color:var(--dim);font-size:14px}
+#gardenMode button[aria-pressed=true]{background:var(--paper,white);box-shadow:0 1px 4px #44401e22;color:var(--ink);font-weight:800}
+.plantHelp{height:36px;font-size:13px;color:var(--dim)}
+#shufflePlants{font-weight:700;color:#317852;padding:4px 6px;border-radius:9px;gap:5px}
+#shufflePlants:hover{background:#e6f4e7}
+.moon #shufflePlants{color:#a4e1bc}
+#plantPicker{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#plantPicker button{position:relative;flex-direction:column;gap:2px;border-radius:15px;font-size:13px;padding:6px 0 7px;background:var(--well,#f8f8f4)}
+#plantPicker canvas{width:49px;height:44px;transition:transform .25s cubic-bezier(.2,.85,.3,1.45)}
+#plantPicker i{position:absolute;right:7px;top:7px;width:16px;height:16px;border-radius:50%;background:#418559;color:white;justify-content:center;opacity:0}
 #plantPicker button:hover{box-shadow:inset 0 0 0 1.5px #96bfa2}
-#plantPicker button[aria-pressed=true]{color:#25623e;background:#e3f5e3;box-shadow:inset 0 0 0 2px #70ad79}
-#mapGarden{width:100%;padding:10px 13px 10px 15px;background:var(--well,#f4f6ee);border-radius:12px;text-align:left;font-size:18px}
-#mapGarden span:first-child{font-size:15px;flex:1}
-#rulesCount{font-size:13px;color:var(--dim)}
-#mapGarden:hover{box-shadow:inset 0 0 0 1px #77ab81}
-#gardenRules{width:465px}
-#gardenRules form{margin:16px 0 6px;gap:9px}
-#gardenRules .primary{padding:8px 16px;min-width:65px}
-#gardenRules #ruleError{color:#ce5656}
-#ruleList{max-height:33vh;overflow:auto;margin:12px 0}
-#ruleList .row{gap:10px;padding:9px 0;border-top:1px solid var(--line)}
-#ruleList label{flex:1;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:1000px),(max-height:710px){
+#plantPicker button:hover canvas{transform:scale(1.11) rotate(-7deg)}
+#plantPicker button[aria-pressed=true]{color:#25623e;background:linear-gradient(#eef9e9,#dbefdb);box-shadow:inset 0 0 0 1.6px #75ae81}
+#plantPicker button[aria-pressed=true] i{opacity:1}
+#plantPicker i svg{stroke-width:3}
+#garden .plantDensity,.ecoRow{padding-top:12px}
+.ecoRow{border-top:1px solid var(--line)}
+@media(max-width:1000px),(max-height:747px){
   nav button{padding-inline:7px;gap:4px;font-size:14px}
   nav{gap:2px}
-  .gardenControls,.gardenJournal{gap:9px;padding:15px 18px}
+  #garden .gardenControls,.gardenJournal{gap:7px;padding:14px 18px}
   #plantPicker canvas{width:39px;height:35px}
-  #plantPicker button{gap:0;padding:4px 0}
-  #plantPicker{gap:5px;margin-top:5px}
-  .plantBlock{padding-top:6px}
+  #plantPicker button{gap:0;padding:4px 0;flex-direction:row;justify-content:flex-start;padding-left:5px}
+  #plantPicker{gap:6px}
+  #plantPicker i{right:4px;top:4px;height:12px;width:12px}
+  #plantPicker i svg{width:10px}
+  #garden .plantDensity,.ecoRow{padding-top:7px}
+  .plantBlock{padding-bottom:6px}
   #garden p{margin:0;font-size:12px}
-  #mapGarden{padding-block:7px}
+  .plantHelp{height:28px;font-size:12px}
+  #gardenMode button{height:30px}
   .gardenJournal :is(.soft,.primary){padding-block:8px}
 }
 @media(max-width:920px){nav button svg{width:17px}nav{left:49%}}
+@media(prefers-reduced-motion:reduce){#plantPicker button:hover canvas{transform:none}}

@@ -32,8 +32,7 @@ func pollVolume() {
     oldVolume = now
 }
 
-// Window metadata only. macOS may redact titles. In that case the application
-// rule still works, and no permission to record the screen is requested.
+// Only window identifiers and geometry leave the helper.
 func gardenWindows() {
     let args = CommandLine.arguments
     guard args.count >= 3, let parent = Int(args[2]) else { return }
@@ -52,19 +51,16 @@ func gardenWindows() {
                 guard entry[kCGWindowLayer as String] as? Int == 0,
                       entry[kCGWindowIsOnscreen as String] as? Bool == true,
                       (entry[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-                      let appName = entry[kCGWindowOwnerName as String] as? String,
-                      !["Window Server", "Dock", "WindowManager"].contains(appName),
                       let bounds = entry[kCGWindowBounds as String] as? [String: Any],
                       let x = bounds["X"] as? Double, let y = bounds["Y"] as? Double,
                       let width = bounds["Width"] as? Double, width >= 128,
                       let height = bounds["Height"] as? Double, height >= 82 else { continue }
-                let pdf = (entry[kCGWindowName as String] as? String)?.localizedCaseInsensitiveContains(".pdf") ?? false
                 alive.insert(id)
-                windows.append(["id":id, "app":appName, "pdf":pdf, "x":x, "y":y, "width":width, "height":height])
+                windows.append(["id":id, "x":x, "y":y, "width":width, "height":height])
             }
             known = alive
-            let snapshot: [String:Any] = ["windows": windows, "alive": Array(alive)]
-            if let data = try? JSONSerialization.data(withJSONObject:snapshot),
+            let snapshot: [String:Any] = ["windows": windows, "alive": alive.sorted()]
+            if let data = try? JSONSerialization.data(withJSONObject:snapshot,options:[.sortedKeys]),
                let text = String(data:data,encoding:.utf8) { emit(text) }
         }
     }

@@ -33,23 +33,20 @@ const Paw = (() => {
   const plants={sakura:'樱花',daisy:'雏菊',ivy:'常春藤',sun:'向日葵',lavender:'薰衣草',tulip:'郁金香'}
   function gardenSettings(value={}){
     const g=value||{}
-    const out={enabled:false,flower:'sakura',density:2,idle:30,bridges:true,butterflies:true,visits:true,daily:true,
-      rules:[{app:'VS Code',plant:'ivy'},{app:'PDF',plant:'daisy'}]}
-    for(const key of ['enabled','bridges','butterflies','visits','daily']){
+    const out={enabled:false,flower:'sakura',mode:'random',flowers:['sakura','daisy','ivy','tulip'],
+      density:2,idle:30,bridges:true,butterflies:true,visits:true,daily:true,eco:false}
+    for(const key of ['enabled','bridges','butterflies','visits','daily','eco']){
       if(typeof g[key]==='boolean')out[key]=g[key]
     }
     if(typeof g.flower==='string'&&Object.hasOwn(plants,g.flower))out.flower=g.flower
     if([1,2,3].includes(g.density))out.density=g.density
     if([10,30,60,180].includes(g.idle))out.idle=g.idle
-    if(Array.isArray(g.rules)){
-      const unique=new Map()
-      for(const r of g.rules.slice(0,48)){
-        if(typeof r?.app!=='string'||typeof r.plant!=='string'||!(Object.hasOwn(plants,r.plant)||r.plant==='none'))continue
-        const app=r.app.trim().replace(/\.(exe|app)$/i,'')
-        if(!app||app.length>72||/[\\/\x00-\x1f]/.test(app))continue
-        unique.set(app.toLowerCase(),{app,plant:r.plant})
-      }
-      out.rules=Array.from(unique.values())
+    // Keep the previous default flower when upgrading from application rules.
+    if(g.mode==='same'||(!g.mode&&g.flower))out.mode='same'
+    const list=Array.isArray(g.flowers)?g.flowers:Array.isArray(g.rules)?[out.flower,...g.rules.map(r=>r?.plant)]:null
+    if(list){
+      const valid=[...new Set(list.filter(k=>typeof k==='string'&&Object.hasOwn(plants,k)))]
+      out.flowers=valid.length?valid:[out.flower]
     }
     return out
   }

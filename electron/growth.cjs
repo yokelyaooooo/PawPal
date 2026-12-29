@@ -2,15 +2,6 @@
 const Paw=require('../src/core.js')
 const day=now=>Paw.focusToday(null,now).date
 const fresh=date=>({date,counts:{},bridges:0,butterflies:0})
-function plantFor(win,g){
-  const app=win.app.toLowerCase()
-  const exact=key=>g.rules.find(r=>r.app.toLowerCase()===key)?.plant
-  const pdf=win.pdf||/^(acrobat|acrord32|adobe acrobat.*|sumatrapdf|skim|pdf expert|foxitpdfreader)$/.test(app)
-  const code=/^(code|visual studio code)( - insiders)?$/.test(app)
-  const rule=exact(app)
-  if(rule==='none')return rule
-  return (pdf&&exact('pdf'))||rule||(code&&exact('vs code'))||g.flower
-}
 const hits=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y
 const inside=(r,x,y)=>x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height
 function link(a,b){
@@ -34,7 +25,7 @@ function scene(windows,bounds,panel,g){
     const root=Math.max(2,y+1),down=root<42
     const blockers=covers.filter(c=>hits(c,{x,y:root-46,width,height:height+46}))
     covers.push(rect)
-    if(w.plant==='none'||root>=bounds.height-4||root>y+height-12)continue
+    if(root>=bounds.height-4||root>y+height-12)continue
     const inset=down&&width>410
     const left=Math.max(12,x+(inset?118:14)),right=Math.min(x+width-(inset?175:14),bounds.width-12)
     const open=(px,py)=>!blockers.some(c=>inside(c,px,py))
@@ -63,28 +54,58 @@ function scene(windows,bounds,panel,g){
   return {plots,links}
 }
 class Garden {
-  constructor(){
+  constructor(random=Math.random){
+    this.random=random
+    this.picks=new Map()
     this.birth=new Map()
     this.bonds=new Map()
     this.last=new Map()
     this.seen=new Set()
     this.wasIdle=false
   }
+  plantFor(id,g){
+    if(g.mode==='same')return g.flower
+    // Random priorities stay attached to this window across moves and hides.
+    // Adding a new flower gives it a fair chance without reshuffling the rest.
+    if(!this.picks.has(id))this.picks.set(id,new Map())
+    const scores=this.picks.get(id)
+    let best=g.flowers[0]
+    for(const k of g.flowers){
+      if(!scores.has(k))scores.set(k,this.random())
+      if(scores.get(k)>scores.get(best))best=k
+    }
+    return best
+  }
+  shuffle(g){
+    if(g.mode!=='random'||g.flowers.length<2)return
+    for(const id of this.birth.keys()){
+      const old=this.plantFor(id,g)
+      this.picks.delete(id)
+      const next=this.plantFor(id,g)
+      if(old!==next)continue
+      // Keep the random ordering but give the current winner a different rank.
+      const pool=g.flowers.filter(k=>k!==old)
+      const other=pool[Math.floor(this.random()*pool.length)]
+      const scores=this.picks.get(id),top=scores.get(old)
+      scores.set(old,scores.get(other));scores.set(other,top)
+    }
+  }
   step(snapshot,displays,panel,g,now,today){
     const live=new Set(snapshot.alive)
     const windows=snapshot.windows.map(w=>{
-      const plant=plantFor(w,g)
+      const plant=this.plantFor(w.id,g)
       live.add(w.id)
       if(this.birth.get(w.id)?.plant!==plant)this.birth.set(w.id,{plant,born:now})
       return {...w,...this.birth.get(w.id)}
     })
-    for(const id of this.birth.keys())if(!live.has(id))this.birth.delete(id)
+    for(const id of this.birth.keys())if(!live.has(id)){this.birth.delete(id);this.picks.delete(id)}
     if(this.date!==today.date){this.date=today.date;this.seen.clear();this.wasIdle=false}
     const idle=snapshot.idle>=g.idle,active=new Set()
     const frames=new Map(),next=new Map()
     for(const {id,bounds} of displays){
       const frame=scene(windows,bounds,panel,g)
       frame.density=g.density
+      frame.eco=g.eco
       frame.butterflies=!!(idle&&g.butterflies&&frame.plots.length)
       frame.falls=[]
       for(const p of frame.plots){
@@ -124,4 +145,4 @@ function visit(frame,bounds,overlay,size){
   }
   return null
 }
-module.exports={Garden,visit,day,fresh,plantFor,scene}
+module.exports={Garden,visit,day,fresh,scene}

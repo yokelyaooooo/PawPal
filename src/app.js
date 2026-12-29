@@ -461,6 +461,7 @@ fitPanel()
 window.addEventListener('resize',fitPanel)
 setup()
 stage=new Stage($('#preview'),settings,true,name=>$('#activity').textContent=names[name]||Paw.acts[name])
+document.addEventListener('visibilitychange',()=>{stage.live=!document.hidden&&$('#garden').hidden})
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)')
 stage.calm=motionPreference.matches
 motionPreference.onchange=()=>{stage.calm=motionPreference.matches}

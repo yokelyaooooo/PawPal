@@ -30,13 +30,13 @@ class Stage {
     this.held=null
     this.last=0
     this.lastWheel=-Infinity
-    this.live=preview
+    this._live=preview
     this.size()
     this.observe=new ResizeObserver(()=>this.size())
     this.observe.observe(this.preview?canvas:document.documentElement)
     if(preview) this.bind()
     this.loop=this.loop.bind(this)
-    this.loop(performance.now())
+    if(this.live)this.loop(performance.now())
   }
   size(){
     this.w=this.preview?this.canvas.clientWidth:innerWidth
@@ -223,8 +223,15 @@ class Stage {
     el.addEventListener('wheel',e=>{e.preventDefault();if(!this.director)this.event('wheel')},{passive:false})
     el.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();this.action('pat')}})
   }
+  get live(){return this._live}
+  set live(value){
+    if(this._live===value)return
+    this._live=value
+    if(value)this.raf=requestAnimationFrame(this.loop)
+    else cancelAnimationFrame(this.raf)
+  }
   loop(now) {
-    requestAnimationFrame(this.loop)
+    this.raf=requestAnimationFrame(this.loop)
     this.paint(now)
   }
   paint(now){
@@ -236,6 +243,9 @@ class Stage {
       this.flags.drag||this.flags.busy&&this.settings.bindings.busy!=='none'&&!this.flags.quiet||now<this.motion.typingUntil||this.anim.channels.typing>.01||this.anim.channels.waiting>.01||
       this.anim.rest<1.15||this.anim.nap>0&&this.anim.nap<1
     if(dt<=0||(!moving&&!this.director&&dt<(this.anim.nap===1?41:24)))return
+    const eco=!this.preview&&this.settings.garden.enabled&&this.settings.garden.eco
+    if(eco&&now-this.motion.moved>700&&!this.flags.drag&&!this.flags.busy&&!this.motion.act&&
+      now>this.motion.typingUntil&&dt<(this.gardenVisit||moving?31:this.anim.nap===1?90:62))return
     this.last=now
     const wallTime=now
     const {settings:s,preview,w,h,c,pointer:p}=this
@@ -301,7 +311,9 @@ class Stage {
     }
     if(visit){
       const elapsed=now-visit.at,cycle=elapsed%8800
-      x=clampX(visit.x+size*.5*Math.sin(elapsed*.00071))
+      // Ease into two short steps, then plant both paws while waving.
+      const stroll=Rig.smooth(cycle,700,2250)-Rig.smooth(cycle,4650,6350)
+      x=clampX(visit.x+size*(stroll-.5)*.88)
       y=clampY(visit.y)
       const dx=x-(this.pos?.x??x),far=Math.hypot(dx,y-(this.pos?.y??y))>size*.36
       const act=visit.flutter?'wave':'pat'

@@ -1,28 +1,9 @@
 'use strict'
 const GardenPanel=(()=>{
-  let info={},bursts=[],timer,background,animator,started=0,previous=0
+  let info={},bursts=[],timer,background,animator,started=0,previous=0,offset=0,pattern='',bloom=0
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const change=values=>set({garden:{...settings.garden,...values}})
-  const choices=select=>{
-    for(const [id,name] of Object.entries({...Paw.plants,none:'不种植'}))select.add(new Option(name,id))
-  }
-  function rules(){
-    const list=$('#ruleList')
-    list.replaceChildren()
-    for(const [i,rule] of settings.garden.rules.entries()){
-      const row=document.createElement('div')
-      row.className='row'
-      const name=document.createElement('label'),select=document.createElement('select'),remove=document.createElement('button')
-      name.textContent=name.title=rule.app
-      name.htmlFor=select.id='rule-'+i
-      choices(select);select.value=rule.plant
-      select.onchange=()=>change({rules:settings.garden.rules.map((r,index)=>index===i?{...r,plant:select.value}:r)})
-      remove.className='round';remove.innerHTML=icon('close',16)
-      remove.setAttribute('aria-label','移除 '+rule.app)
-      remove.onclick=()=>{change({rules:settings.garden.rules.filter((_,index)=>i!==index)});rules()}
-      row.append(name,select,remove)
-      list.append(row)
-    }
-  }
+  const types=g=>g.mode==='same'?[g.flower]:g.flowers
   function status(){
     const g=settings.garden
     $('#gardenState').textContent=!g.enabled?'开启后，植物会跟随桌面窗口':info.paused?'专注或锁屏时，花园暂时休息':
@@ -32,17 +13,23 @@ const GardenPanel=(()=>{
     $('#saveGarden').disabled=!sum
     $('#gardenStats').textContent=sum?'今天种下 '+sum+' 株植物，连枝 '+today.bridges+' 次，蝴蝶来访 '+today.butterflies+' 次。':
       '用当天的植物和伙伴绘制，保存在本机，不截取桌面。'
-    const apps=[...new Set(['VS Code','PDF',...(info.apps||[])])]
-    $('#gardenApps').replaceChildren(...apps.map(name=>new Option(name,name)))
   }
   function render(){
-    const g=settings.garden
+    const g=settings.garden,random=g.mode==='random'
     for(const b of $$('[data-garden]'))b.setAttribute('aria-checked',g[b.dataset.garden])
-    for(const b of $$('[data-plant]'))b.setAttribute('aria-pressed',g.flower===b.dataset.plant)
+    for(const b of $$('[data-plant-mode]'))b.setAttribute('aria-pressed',b.dataset.plantMode===g.mode)
+    for(const b of $$('[data-plant]'))b.setAttribute('aria-pressed',types(g).includes(b.dataset.plant))
     $('#density').value=g.density
     $('#gardenIdle').value=g.idle
     $('#gardenIdle').disabled=!g.butterflies&&!g.visits
-    $('#rulesCount').textContent=g.rules.length+' 条规则'
+    $('#plantHint').textContent=random?'已选 '+g.flowers.length+' 种 · 每扇窗口随机种一种':'选一种植物，所有窗口一起换'
+    $('#shufflePlants').hidden=!random||g.flowers.length<2
+    const current=JSON.stringify([g.mode,types(g),g.density,g.bridges])
+    if(current!==pattern){bloom=performance.now();pattern=current}
+    if(!$('#garden').hidden){
+      if(background?.dataset.eco!==String(g.eco)||background?.dataset.scene!==String(settings.scene))preview()
+      else paint(performance.now(),true)
+    }
     $('#visitHint').textContent=settings.enabled?'移动鼠标，伙伴就会回来':'需要先开启桌面跟随'
     status()
   }
@@ -52,33 +39,35 @@ const GardenPanel=(()=>{
       change({[key]:!settings.garden[key]})
       if(key==='enabled')toast(settings.garden.enabled?'花园已开启 · 移开面板看看其他窗口':'花园已关闭')
     }
+    for(const b of $$('[data-plant-mode]'))b.onclick=()=>change({mode:b.dataset.plantMode})
     for(const [key,name] of Object.entries(Paw.plants)){
       const b=button('#plantPicker',name,{plant:key})
       thumbnail(b,50,c=>Flora.flower(c,key,25,41,1.02,.1,.08),45)
       b.append(name)
-      b.onclick=()=>change({flower:key})
+      b.insertAdjacentHTML('beforeend','<i>'+icon('check',12)+'</i>')
+      b.onclick=()=>{
+        const g=settings.garden
+        if(g.mode==='same')return change({flower:key})
+        const list=g.flowers.includes(key)?g.flowers.filter(k=>k!==key):[...g.flowers,key]
+        if(!list.length)return toast('请至少保留一种植物')
+        change({flowers:list})
+      }
     }
     $('#density').onchange=e=>change({density:Number(e.target.value)})
     $('#gardenIdle').onchange=e=>change({idle:Number(e.target.value)})
-    $('#mapGarden').onclick=()=>{
-      rules()
-      $('#ruleError').textContent=''
-      $('#appPlant').value=settings.garden.flower
-      $('#gardenRules').showModal()
+    $('#shufflePlants').onclick=()=>{
+      offset++
+      bloom=performance.now()
+      api.garden?.('shuffle')
+      paint(bloom,true)
     }
-    choices($('#appPlant'))
-    $('#gardenRules form').onsubmit=e=>{
-      e.preventDefault()
-      const app=$('#appName').value.trim().replace(/\.(exe|app)$/i,'')
-      const rest=settings.garden.rules.filter(r=>r.app.toLowerCase()!==app.toLowerCase())
-      const error=$('#ruleError')
-      if(!app||/[\\/\x00-\x1f]/.test(app)){error.textContent='请填写应用名，无需文件路径';return}
-      if(rest.length>=48){error.textContent='最多添加 48 条规则';return}
-      change({rules:[{app,plant:$('#appPlant').value},...rest]})
-      error.textContent='';$('#appName').value='';rules()
-      $('#ruleList').scrollTop=0
+    $('#scatter').onclick=()=>{
+      const list=types(settings.garden),at=performance.now()
+      bursts=[78,149,239,352,452,537].map((x,i)=>({seeds:[x],y:i<3?210:186,plant:list[(offset+(i<3?0:1))%list.length],at}))
+      paint(at,true)
     }
-    $('#scatter').onclick=()=>{bursts=[{seeds:[78,149,239,352,452,537],y:185,plant:settings.garden.flower,at:performance.now()}]}
+    document.addEventListener('visibilitychange',preview)
+    reduced.onchange=preview
     $('#saveGarden').onclick=()=>api.garden('save')
     $('#album').onclick=()=>api.garden('open')
     api.on('gardenInfo',data=>{info=data;status()})
@@ -94,27 +83,35 @@ const GardenPanel=(()=>{
   function paper(c,x,y,w,h,color,r=14){
     c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=color;c.fill()
   }
-  function mock(c,x,y,w,code){
+  function mock(c,x,y,w,night){
     c.save()
     c.translate(x,y)
-    c.shadowColor='#18453242';c.shadowBlur=26;c.shadowOffsetY=12
-    paper(c,0,0,w,131,code?'#30435b':'#fffdf5')
+    c.shadowColor='#24492646';c.shadowBlur=26;c.shadowOffsetY=14
+    paper(c,0,0,w,127,'#fffaf0',16)
     c.shadowColor='transparent'
-    for(let i=0;i<3;i++)paper(c,15+i*14,13,9,9,['#ff927f','#ffd06d','#81ce95'][i])
-    c.fillStyle=code?'#fbfaf1':'#7a6c5f';c.font='900 15px Nunito, sans-serif'
-    c.textAlign='center';c.fillText(code?'VS Code':'PDF',w/2,23)
-    paper(c,0,34,w,1,code?'#526075':'#ebeadf')
-    if(code){
-      for(let i=0;i<5;i++){
-        const x=i%3===0?24:43
-        paper(c,x,48+i*15,38,6,['#f2b1cc','#91cecb','#b8a0de'][i%3])
-        paper(c,x+48,48+i*15,42+i*10,6,i%2?'#fbd484':'#95adcc')
-      }
+    for(let i=0;i<3;i++)paper(c,15+i*13,11,8,8,['#fa917c','#f2ca6b','#8acc91'][i])
+    paper(c,w/2-26,12,52,6,'#eae5d8')
+    c.beginPath();c.roundRect(5,27,w-10,95,[5,5,12,12]);c.clip()
+    const sky=c.createLinearGradient(0,26,0,121)
+    sky.addColorStop(0,night?'#5364a5':'#ffbeb0');sky.addColorStop(1,night?'#b8b5e5':'#ffe6a7')
+    c.fillStyle=sky;c.fillRect(0,25,w,110)
+    const {oval:o,path:p}=Art.pen(c)
+    if(night){
+      for(let i=0;i<25;i++)o((i*137)%w,33+i*47%52,i%3===0?1.4:.7,1,'#fffbd9')
+      p('M159 41 A16 16 0 1 0 179 61 Q153 66 159 41Z','#ffecac')
     }else{
-      paper(c,19,51,61,58,'#ffebde',8)
-      Flora.flower(c,'tulip',49,101,1.13,1,-.14)
-      for(let i=0;i<4;i++)paper(c,97,52+i*16,i===3?58:w-121,6,i?'#e9e2d3':'#cbad98')
+      o(75,73,29,29,'#fff8b855')
+      o(75,73,21,21,'#fff8d0')
+      for(const dx of [126,155,164]){
+        const v=45+dx%19
+        c.strokeStyle='#9b655a';c.lineWidth=1.7;c.beginPath()
+        c.moveTo(dx-6,v);c.quadraticCurveTo(dx-2,v,dx,v+3);c.quadraticCurveTo(dx+2,v-1,dx+6,v-1);c.stroke()
+      }
     }
+    p('M0 96Q37 58 92 89T246 66V133H0Z',night?'#7477af':'#edaa77')
+    p('M0 102Q60 119 138 91T236 106V134H0Z',night?'#545c97':'#d68069')
+    p('M0 98Q70 78 139 110T237 97V136H0Z',night?'#424877':'#b65a5e')
+    for(let i=0;i<12;i++)o(22+i*18,107+i*13%15,1.6,1.15,night?'#e4cfeb':'#ffdc98')
     c.restore()
   }
   function companion(c,anim,id,outfit,x,y,size,t,dt,print=false){
@@ -126,39 +123,50 @@ const GardenPanel=(()=>{
     Art.draw(c,id,x,y,size,f)
   }
   function preview(){
-    clearTimeout(timer)
-    if($('#garden').hidden)return
-    started=previous=performance.now()
+    cancelAnimationFrame(timer)
+    const canvas=$('#gardenPreview')
+    if($('#garden').hidden||document.hidden){
+      background=null
+      canvas.width=canvas.height=1
+      return
+    }
+    started=previous=bloom=performance.now()
     animator=new Rig.Animator()
+    const scale=settings.garden.eco?1:Math.min(2,Math.max(1.5,devicePixelRatio))
     background=document.createElement('canvas')
-    background.width=1280;background.height=940
+    background.dataset.eco=settings.garden.eco
+    background.dataset.scene=settings.scene
+    canvas.width=background.width=Math.round(640*scale)
+    canvas.height=background.height=Math.round(470*scale)
     const bg=background.getContext('2d')
-    bg.scale(2,2);landscape(bg,settings.scene===2?2:0)
-    mock(bg,58,212,228,true);mock(bg,358,181,218,false)
-    paint()
+    bg.scale(scale,scale);landscape(bg,settings.scene===2?2:0)
+    mock(bg,57,218,231,true);mock(bg,353,186,225,false)
+    paint(started,true)
   }
-  function paint(){
-    if($('#garden').hidden)return
-    const c=$('#gardenPreview').getContext('2d'),now=performance.now(),g=settings.garden
-    const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
+  function paint(now,force=false){
+    cancelAnimationFrame(timer)
+    if(!background||$('#garden').hidden||document.hidden)return
+    const g=settings.garden,calm=reduced.matches
+    if(!force&&now-previous<(g.eco?48:30)){timer=requestAnimationFrame(paint);return}
+    const c=$('#gardenPreview').getContext('2d')
     const t=calm?0:(now-started)/1000
     c.setTransform(1,0,0,1,0,0);c.drawImage(background,0,0)
-    c.scale(2,2)
-    const rule=app=>g.rules.find(r=>r.app.toLowerCase()===app)?.plant||g.flower
-    const plots=[{seeds:[71,116,232,272],plant:rule('vs code'),root:212,height:131,width:228,born:started-350},
-      {seeds:[374,424,511,561],plant:rule('pdf'),root:181,height:131,width:218,born:started-280}].filter(p=>p.plant!=='none')
-    const links=g.bridges&&plots.length===2?[{line:[272,212,374,181],plant:g.flower,born:started-50}]:[]
+    c.scale(background.width/640,background.height/470)
+    const list=types(g),pick=i=>list[(offset+i)%list.length]
+    const plots=[{seeds:[68,109,228,277],plant:pick(0),root:218,height:125,width:231,born:bloom-180},
+      {seeds:[365,427,500,566],plant:pick(1),root:186,height:125,width:225,born:bloom-90}]
+    const links=g.bridges?[{line:[277,218,365,186],plant:pick(1),born:bloom}]:[]
     Flora.draw(c,{plots,links,density:g.density,butterflies:g.butterflies},now,t,calm)
-    if(g.visits)companion(c,animator,settings.pet,settings.outfits[settings.pet],171,165,119,t,Math.min(.06,(now-previous)/1000))
+    if(g.visits)companion(c,animator,settings.pet,settings.outfits[settings.pet],170,168,123,t,Math.min(.065,(now-previous)/1000))
     previous=now
     for(let i=0;i<18;i++){
       if(i%[0,3,2,1][g.density])continue
-      Flora.flower(c,g.flower,14+i*36,399+19*Math.sin(i*1.4),1.24+.32*Math.cos(i*2),t,Math.cos(i)*.29)
+      Flora.flower(c,pick(i),14+i*36,403+19*Math.sin(i*1.4),1.24+.32*Math.cos(i*2),t,Math.cos(i)*.29)
     }
-    if(g.butterflies)Flora.butterfly(c,315+22*Math.sin(1.7*t),121+13*Math.cos(t*1.8),t,1.28)
+    if(g.butterflies)Flora.butterfly(c,312+30*Math.sin(1.7*t),121+13*Math.cos(t*1.8),t,1.28)
     bursts=bursts.filter(b=>now-b.at<3000)
     Flora.petals(c,bursts,now)
-    timer=setTimeout(paint,calm&&!bursts.length?400:42)
+    if(!calm||bursts.length)timer=requestAnimationFrame(paint)
   }
   function card(data){
     const canvas=document.createElement('canvas')

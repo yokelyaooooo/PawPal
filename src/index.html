@@ -141,7 +141,7 @@
     <div class="gardenShow">
       <div class="meadow">
         <canvas width="1280" height="940" id="gardenPreview" aria-label="花园模拟预览，展示两个窗口之间的藤蔓、开花和伙伴互动"></canvas>
-        <span class="gardenPill">花园预览</span>
+        <span class="gardenPill"><i data-icon="sprout"></i>花园预览</span>
         <button id="scatter">试试落花</button>
       </div>
       <section class="panel gardenJournal">
@@ -156,27 +156,22 @@
       <div class="row"><div><h2>窗台花园</h2><p id="gardenState"></p></div>
         <button class="switch" role="switch" data-garden="enabled" aria-label="开启窗台花园"></button></div>
       <div class="plantBlock">
-        <div class="row"><strong>默认植物</strong>
+        <div id="gardenMode" role="group" aria-label="种植方式">
+          <button data-plant-mode="random">每窗随机</button><button data-plant-mode="same">所有窗口一致</button>
+        </div>
+        <div class="row plantHelp"><span id="plantHint"></span><button id="shufflePlants" title="重新分配所有窗口的植物">换一批</button></div>
+        <div id="plantPicker" role="group" aria-labelledby="plantHint"></div>
+        <div class="row plantDensity"><label for="density">生长密度</label>
           <select id="density" aria-label="生长密度"><option value="1">稀疏</option><option value="2">适中</option><option value="3">繁茂</option></select></div>
-        <div id="plantPicker"></div>
       </div>
-      <button id="mapGarden" aria-haspopup="dialog"><span>按应用选植物</span><span id="rulesCount"></span>›</button>
       <div class="row"><div>跨窗连枝<p>相邻窗口间会长出藤蔓</p></div><button class="switch" role="switch" data-garden="bridges" aria-label="跨窗连枝"></button></div>
       <div class="row"><div>引来蝴蝶<p>暂时离开键鼠后出现</p></div><button class="switch" role="switch" data-garden="butterflies" aria-label="引来蝴蝶"></button></div>
       <div class="row"><div>伙伴逛花园<p id="visitHint"></p></div><button class="switch" role="switch" data-garden="visits" aria-label="伙伴逛花园"></button></div>
       <div class="row"><label for="gardenIdle">闲置多久后出发</label><select id="gardenIdle"><option value="10">10 秒</option><option value="30">30 秒</option><option value="60">1 分钟</option><option value="180">3 分钟</option></select></div>
+      <div class="row ecoRow"><div>节能模式<p>降低动画帧率，蝴蝶飞一圈后停歇</p></div><button class="switch" role="switch" data-garden="eco" aria-label="节能模式"></button></div>
     </section>
   </section>
 </main>
-<dialog id="gardenRules" aria-label="按应用选植物">
-  <div class="row"><h2>按应用选植物</h2><button class="round cancel" data-icon="close" aria-label="完成"></button></div>
-  <p>输入应用名，或从已打开的应用中选择。选「不种植」可让该应用保持整洁。</p>
-  <form><input id="appName" aria-label="应用名" list="gardenApps" placeholder="例如 Chrome" maxlength="72" required autocomplete="off">
-    <datalist id="gardenApps"></datalist><select id="appPlant" aria-label="指定植物"></select><button class="primary">添加</button></form>
-  <p id="ruleError" role="alert"></p>
-  <div id="ruleList"></div>
-  <p>PDF 规则优先于普通应用规则。窗口标题仅在本机用于判断 .pdf，不截图、不保存标题。</p>
-</dialog>
 <dialog id="box" aria-labelledby="boxTitle">
   <div class="row"><h2 id="boxTitle"><i data-icon="box"></i>桌面玩具盒</h2><button class="round cancel" data-icon="close" aria-label="关闭"></button></div>
   <p id="toyHelp">拖到桌面再松手，或点一下扔出去。</p>

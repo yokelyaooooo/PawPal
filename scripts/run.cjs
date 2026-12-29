@@ -17,7 +17,7 @@ if(process.platform==='win32'){
   const framework=path.join(env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319')
   const compiler=path.join(framework,'csc.exe')
   run(compiler,
-    ['/nologo','/optimize+','/target:exe','/out:'+path.join(root,'.generated','PawInput.exe'),'/reference:System.Windows.Forms.dll','/reference:System.Web.Extensions.dll',path.join(root,'native','Mouse.cs'),path.join(root,'native','Garden.cs')])
+    ['/nologo','/optimize+','/target:exe','/out:'+path.join(root,'.generated','PawInput.exe'),'/reference:System.Windows.Forms.dll',path.join(root,'native','Mouse.cs'),path.join(root,'native','Garden.cs')])
   if(args.includes('nsis')||args.includes('wizard')){
     run(compiler,['/nologo','/optimize+','/target:winexe','/codepage:65001','/platform:x64',
       '/out:'+path.join(root,'.generated','PawPalSetup.exe'),'/win32icon:'+path.join(root,'assets','icon.ico'),'/reference:System.Xaml.dll','/reference:System.Windows.Forms.dll',

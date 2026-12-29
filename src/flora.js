@@ -17,17 +17,23 @@ const Flora=(()=>{
     c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-2,-5,3,-12,9,-12)
     c.bezierCurveTo(10,-5,7,1,0,0)
     c.fillStyle=light?'#93bf66':'#529365';c.fill()
+    c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-2,-5,3,-12,9,-12)
+    c.quadraticCurveTo(4,-3,0,0);c.fillStyle='#f4feba47';c.fill()
     curve(c,[0,0,2,-4,4,-5,6,-8],light?'#d6e791':'#99cc7c',.85)
     c.restore()
   }
   function head(c,type,x,y,s,tilt=0){
     const [color,dark]=palette[type]
     c.save();c.translate(x,y);c.rotate(tilt);c.scale(s,s)
+    const tint=c.createLinearGradient(-3,-11,3,5)
+    tint.addColorStop(0,'#fff7da');tint.addColorStop(.24,color);tint.addColorStop(1,dark)
     if(type==='tulip'){
       oval(c,0,-4,6.7,9,dark)
       c.beginPath();c.moveTo(-8,-12);c.quadraticCurveTo(-10,5,0,5)
       c.bezierCurveTo(6,5,10,0,8,-12);c.lineTo(1,-6);c.closePath()
-      c.fillStyle=color;c.fill()
+      c.fillStyle=tint;c.fill()
+      c.beginPath();c.moveTo(6,-8);c.quadraticCurveTo(7,5,-2,4);c.quadraticCurveTo(3,3,6,-8)
+      c.fillStyle='#f354684d';c.fill()
       curve(c,[-6,-7,-7,-4,-6,-1,-4,0],'#ffd3b0',1.6)
     }else if(type==='lavender'){
       for(let i=0;i<7;i++){
@@ -45,34 +51,39 @@ const Flora=(()=>{
           c.beginPath();c.moveTo(0,0)
           c.bezierCurveTo(-11,-7,-3,-15,0,-10)
           c.bezierCurveTo(4,-15,10,-6,0,0)
-          c.fillStyle=color;c.strokeStyle=dark;c.lineWidth=.65;c.fill();c.stroke()
+          c.fillStyle=tint;c.strokeStyle=dark;c.lineWidth=.65;c.fill();c.stroke()
           oval(c,0,-4,1,2,'#ffdee0')
         }else{
           oval(c,0,-6.5,3,5.6,dark)
-          oval(c,0,-6.4,2.65,5.1,color)
+          oval(c,0,-6.4,2.65,5.1,n===13?tint:color)
         }
       }
       const r=n===13?6:4
       oval(c,0,0,r,r,n===13?'#9a5a34':'#ffab28')
       oval(c,-.8,-.9,r*.72,r*.7,n===13?'#b8783d':'#ffe16e')
       oval(c,-1.4,-1.5,1,1,'#fff2ac')
+      if(n!==9)for(let i=0;i<6;i++)oval(c,r*.8*cos(i*tau/6),r*.8*sin(i*tau/6),.67,.67,n===13?'#834422':'#fffad7')
     }
     c.restore()
   }
-  function flower(c,type,x,y,s=1,t=0,angle=0){
+  function flower(c,type,x,y,s=1,t=0,angle=0,open=1){
     c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s)
     const dx=sin(t*1.75+x*.8)*2.2
     curve(c,[0,0,-4,-9,3+dx,-13,dx,-23],'#48835d',2.2)
     leaf(c,-1,-5,-1.72,.87)
     leaf(c,0,-10,.29,.81,true)
-    head(c,type,dx,-23,1,dx*.065)
+    head(c,type,dx,-23,open,dx*.065)
     c.restore()
   }
   function vine(c,x,y,dir,len,t){
     c.save();c.translate(x,y);c.scale(dir,1)
     const wind=1.7*sin(t*1.8+x)
     curve(c,[0,0,12,len*.32,-6,len*.6,wind+3,len],'#488a62',1.85)
-    for(let i=1;i<=len/10;i++)leaf(c,2+sin(i*1.4)*2,10*i,(i%2?1.72:3.34)+wind*.04,.94-i*.036,i%3!==0)
+    for(let i=1;i<=len/10;i++)leaf(c,2+sin(i*1.4)*2,10*i,(i%2?1.72:3.34)+wind*.04,(.94-i*.036)*ease((len-i*10)/7),i%3!==0)
+    if(len>24){
+      curve(c,[wind+3,len,wind+11,len+9,wind-5,len+13,wind,len+4],'#639960',1.18)
+      oval(c,wind+.6,len+4,1.65,1.65,'#9fcb76')
+    }
     c.restore()
   }
   function butterfly(c,x,y,t,s=1,blue=false){
@@ -119,15 +130,18 @@ const Flora=(()=>{
     for(const p of [...frame.plots].reverse()){
       clip(c,p.blockers)
       const {seeds,plant,root,down}=p
-      const grow=calm?1:ease((now-p.born)/1350)
       const dir=down?-1:1
       for(const [i,x] of seeds.entries()){
         const first=i===0,last=i===seeds.length-1,side=last?-1:1
         const edge=(first||last)
-        const scale=(edge?1:.86)*grow
+        const age=calm?2000:now-p.born-(i%6)*61
+        const grow=ease(age/910)
+        const amount=Math.max(0,Math.min(1,(age-200)/824))
+        const bloom=ease(amount)+.14*sin(Math.PI*amount)**2
+        const scale=(edge?1:.8+.12*sin(i*1.9))*grow
         if(scale<.01)continue
         if(edge){
-          vine(c,x,root,side,Math.min(p.height*.64,(plant==='ivy'?103:48)*scale),t)
+          vine(c,x,root,side,Math.min(p.height*.64,(plant==='ivy'?103:48)*ease(age/1420)),t)
           if(frame.density>1)vine(c,x+side*10,root,side,scale*(plant==='ivy'?59:25),t+.9)
         }
         if(plant==='ivy'&&down&&!edge){vine(c,x,root,1,scale*28,t);continue}
@@ -137,10 +151,10 @@ const Flora=(()=>{
           const spread=frame.density===3?29:17
           curve(c,[0,0,side*8,2,side*14,-3,side*spread,-1],'#699a57',1.6)
           for(let j=0;j<frame.density+1;j++)leaf(c,side*j*8,0,j%2?.61:-1.29,.74*scale,j%2===1)
-          if(frame.density>1)flower(c,plant,side*13,0,.52*scale,t+.6,side*.45)
-          if(frame.density===3)flower(c,plant,side*24,0,.68*scale,t-.8,side*.12)
+          if(frame.density>1)flower(c,plant,side*13,0,.52*scale,t+.6,side*.45,ease((age-420)/810))
+          if(frame.density===3)flower(c,plant,side*24,0,.68*scale,t-.8,side*.12,ease((age-510)/820))
         }
-        flower(c,plant,0,0,h*scale,t+i,.16*sin(i*5))
+        flower(c,plant,0,0,h*scale,t+i,.16*sin(i*5)+.1*sin(amount*tau),bloom)
         c.restore()
       }
       c.restore()
@@ -161,11 +175,14 @@ const Flora=(()=>{
   }
   function petals(c,bursts,now){
     for(const burst of bursts)for(const x of burst.seeds)for(let i=0;i<6;i++){
-      const age=(now-burst.at-i*76)/2510
+      const phase=i*3+x*.29
+      const age=(now-burst.at-i*67-(1+cos(phase))*64)/2480
       if(age<0||age>=1)continue
       c.save();c.globalAlpha=.96*(1-age*age)
-      oval(c,x+age*(69+i*10)+sin(i*3+age*9)*29,burst.y+age*(103+i*14)-sin(age*6)*13,
-        4.9,1.5+1.6*Math.abs(cos(i+age*7)),palette[burst.plant][i%2],age*8+i)
+      const px=x+age*(63+i*10)+sin(phase+age*9)*29
+      const py=burst.y+age*(108+i*14)-sin(age*6)*16
+      oval(c,px,py,4.9,1.05+2.1*Math.abs(cos(phase+age*7)),palette[burst.plant][i%2],age*8+i)
+      oval(c,px-.7,py-.5,2.2,.75,'#fff8d580',age*8+i)
       c.restore()
     }
   }
